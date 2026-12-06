@@ -604,3 +604,8 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
   .hbtns{gap:8px!important}
   .htop{height:44px}
 }
+/* 로고 글씨 크게: 명판 안을 거의 꽉 채움 */
+#home .magnets{padding:8px 6px!important}
+#home .magnets .logoimg{width:100%!important;max-width:440px}
+@media (max-height:720px){#home .magnets{padding:6px 4px!important}#home .magnets .logoimg{width:96%!important}}
+@media (max-height:600px){#home .magnets .logoimg{width:86%!important}}
