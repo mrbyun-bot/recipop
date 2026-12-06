@@ -614,3 +614,17 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 #home .magnets .logoimg{width:92%!important;max-width:none!important;filter:drop-shadow(0 3px 2px rgba(60,30,10,.35))}
 @media (max-height:720px){#home .magnets .logoimg{width:92%!important}}
 @media (max-height:600px){#home .magnets{width:88%!important}}
+
+/* 계속 바뀌는 로딩 문구 */
+.ld-tip{transition:opacity .16s,transform .16s}
+.ld-tip.sw{opacity:0;transform:translateY(-4px)}
+/* 화면 사이 짧은 로딩 */
+.qloader{position:fixed;inset:0;z-index:998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(120% 80% at 50% 45%,#2E4E6C 0%,#1B2E42 60%,#121F2D 100%);transition:opacity .3s}
+.qloader.out{opacity:0;pointer-events:none}
+@keyframes qlin{from{opacity:0}to{opacity:1}}
+.ql-row{display:grid;grid-template-columns:repeat(4,52px);gap:8px}
+.ql-row .ql-c{width:52px;height:52px;opacity:0;animation:qlfall .38s cubic-bezier(.35,1.5,.6,1) forwards}
+@keyframes qlfall{0%{opacity:1;transform:translateY(-140px)}70%{transform:translateY(5px) scaleY(.9)}100%{opacity:1;transform:none}}
+.ql-row.pop .ql-c{animation:ldpop .34s ease-in forwards!important;opacity:1}
+.ql-row.pop .ql-c:nth-child(2){animation-delay:.04s!important}.ql-row.pop .ql-c:nth-child(3){animation-delay:.08s!important}.ql-row.pop .ql-c:nth-child(4){animation-delay:.12s!important}
+.ql-tip{margin:0}

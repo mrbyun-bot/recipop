@@ -181,7 +181,8 @@ function newRun(mode, opts) {
 }
 
 /* ---------------- 화면 ---------------- */
-function showScreen(s) { app.classList.remove('s-home', 's-level', 's-play'); app.classList.add('s-' + s); app.classList.toggle('endless', s === 'play' && RUN && RUN.mode === 'endless'); app.classList.toggle('noads', !!S.noAds); }
+let curScreen = '';
+function showScreen(s) { if (curScreen && curScreen !== s) quickLoader(s === 'home' ? 900 : 1100); curScreen = s; app.classList.remove('s-home', 's-level', 's-play'); app.classList.add('s-' + s); app.classList.toggle('endless', s === 'play' && RUN && RUN.mode === 'endless'); app.classList.toggle('noads', !!S.noAds); }
 function coinsUI() { document.querySelectorAll('.cv').forEach(e => { e.textContent = S.coins.toLocaleString(); }); }
 const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
 function staticTexts() {
@@ -246,7 +247,7 @@ $('hEndless').onclick = () => {
   const go = () => { newRun('endless'); save(); enterPlay(); };
   if (RUN && RUN.mode === 'day') ask(T('endQ'), T('endD', { n: RUN.day }), T('endOk')).then(ok => { if (ok) go(); }); else go();
 };
-$('hBook').onclick = () => { renderBook(); open('bookM'); };
+$('hBook').onclick = () => { quickLoader(900); renderBook(); open('bookM'); };
 $('backBtn').onclick = () => { save(); hideHand(); renderHome(); toast(T('saved')); };
 $('hMenu').onclick = openMenu; $('pMenu').onclick = openMenu;
 
@@ -649,7 +650,7 @@ function openRecipe(id) {
 
 /* 요리 모드 */
 let CK = null;
-function startCook(id) { CK = { id, i: -1, left: 0, run: false, iv: null, end: false }; close('recM'); open('cook'); PF.keepAwake(true); renderCook(); }
+function startCook(id) { quickLoader(1000); CK = { id, i: -1, left: 0, run: false, iv: null, end: false }; close('recM'); open('cook'); PF.keepAwake(true); renderCook(); }
 function stopTimer() { if (CK && CK.iv) { clearInterval(CK.iv); CK.iv = null; PF.cancelTimer(); } stopRing(); }
 /* 타이머 끝: 손을 댈 때까지 2초마다 알람(최대 1분) */
 let RING = null;
@@ -799,18 +800,42 @@ function intro(fromMenu) {
   $('inOk').onclick = () => { const c = $('inHide'); if (c && c.checked) { S.hideIntro = today(); save(); } close('introM'); };
 }
 
+/* 로딩 문구: 계속 바뀌는 요리 중 상태 */
+const TIPS = {
+  ko: ['냉장고 채우는 중…', '양파 써는 중…', '계란 톡 깨는 중…', '육수 우리는 중…', '프라이팬 달구는 중…', '파 송송 써는 중…', '간 보는 중…', '밥 뜸 들이는 중…', '냄비 뚜껑 찾는 중…', '레시피 넘기는 중…', '재료 줄 세우는 중…', '두부 물기 빼는 중…', '김치 숙성 확인 중…', '참기름 한 방울 떨어뜨리는 중…', '마늘 다지는 중…', '앞치마 매는 중…', '손님 맞을 준비 중…', '불 세기 맞추는 중…', '숟가락 닦는 중…', '맛있는 냄새 퍼뜨리는 중…'],
+  en: ['Stocking the fridge…', 'Chopping onions…', 'Cracking eggs…', 'Simmering the broth…', 'Preheating the pan…', 'Slicing green onions…', 'Taste-testing…', 'Fluffing the rice…', 'Looking for the pot lid…', 'Flipping through recipes…', 'Lining up ingredients…', 'Patting the tofu dry…', 'Checking on the kimchi…', 'Adding a drop of sesame oil…', 'Mincing garlic…', 'Tying the apron…', 'Getting ready for guests…', 'Adjusting the heat…', 'Polishing spoons…', 'Spreading tasty smells…'],
+  ja: ['冷蔵庫をつめています…', '玉ねぎを切っています…', '卵を割っています…', 'だしをとっています…', 'フライパンを温めています…', 'ねぎを刻んでいます…', '味見しています…', 'ごはんを蒸らしています…', '鍋のふたを探しています…', 'レシピをめくっています…', '材料を並べています…', '豆腐の水気をきっています…', 'キムチの具合を見ています…', 'ごま油をひとたらし…', 'にんにくをみじん切り中…', 'エプロンをしめています…', 'お客さんを迎える準備中…', '火加減を調整しています…', 'スプーンをみがいています…', 'いいにおいを広げています…']
+};
+function tipCycle(el, every) {
+  const list = (TIPS[L.LANG] || TIPS.ko).slice().sort(() => Math.random() - .5); let i = 0;
+  el.textContent = list[0];
+  const iv = setInterval(() => { el.classList.add('sw'); setTimeout(() => { i = (i + 1) % list.length; el.textContent = list[i]; el.classList.remove('sw'); }, 160); }, every || 700);
+  return () => clearInterval(iv);
+}
+/* 화면 사이 짧은 로딩: 블록 4개가 떨어지고 문구가 바뀜 */
+let qlBusy = false;
+function quickLoader(ms) {
+  if (qlBusy || $('loader')) return; qlBusy = true; ms = ms || 1100;
+  const d = document.createElement('div'); d.className = 'qloader';
+  const keys = Object.keys(ING).sort(() => Math.random() - .5).slice(0, 4);
+  d.innerHTML = '<div class="ql-row">' + keys.map((k, i) => '<div class="cell f ql-c" style="--t1:' + img(k) + ';animation-delay:' + (i * 0.09).toFixed(2) + 's">' + icon(k) + '</div>').join('') + '</div><p class="ld-tip ql-tip"></p>';
+  document.body.appendChild(d);
+  const stop = tipCycle(d.querySelector('.ql-tip'), 520);
+  setTimeout(() => d.querySelector('.ql-row').classList.add('pop'), ms - 380);
+  setTimeout(() => { d.classList.add('out'); stop(); setTimeout(() => { d.remove(); qlBusy = false; }, 320); }, ms);
+}
 /* 첫 화면: 재료 블록이 떨어져 한 줄을 채우고 '팡' 터지면서 로고 등장 */
 function loader() {
   const LD = $('loader'); if (!LD) return;
   setTimeout(() => { if (LD.isConnected) LD.remove(); }, 6000);
   const tip = { ko: '냉장고 채우는 중…', en: 'Stocking the fridge…', ja: '冷蔵庫をつめています…' };
-  $('ldTip').textContent = tip[L.LANG] || tip.ko;
+  const stopTips = tipCycle($('ldTip'), 650);
   const keys = Object.keys(ING).sort(() => Math.random() - .5).slice(0, 6), B = $('ldBoard');
   B.innerHTML = keys.map((k, i) => '<div class="cell f ld-c" style="--t1:' + img(k) + ';animation-delay:' + (0.15 + i * 0.16).toFixed(2) + 's">' + icon(k) + '</div>').join('');
   const bar = $('ldBarI'); requestAnimationFrame(() => { bar.style.width = '100%'; });
   setTimeout(() => { B.classList.add('pop'); try { SFX.clear(1, 1); } catch (e) {} }, 1350);
   setTimeout(() => LD.classList.add('logo'), 1500);
-  const done = () => { LD.classList.add('out'); setTimeout(() => LD.remove(), 450); };
+  const done = () => { stopTips(); LD.classList.add('out'); setTimeout(() => LD.remove(), 450); };
   setTimeout(done, 2600);
 }
 /* 시작 */
