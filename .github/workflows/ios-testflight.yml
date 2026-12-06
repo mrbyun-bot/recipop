@@ -89,7 +89,7 @@ jobs:
 
       - name: 웹 게임 빌드 → iOS 프로젝트 만들기
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --legacy-peer-deps
           npm run build
           npx cap add ios
           npx cap sync ios
