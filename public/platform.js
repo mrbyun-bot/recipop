@@ -73,11 +73,13 @@
     clearHaptic(lines, combo) {
       if (isNative() && P().Haptics) {
         const H = P().Haptics, seq = [];
-        const n = lines >= 3 ? 3 : lines;
-        for (let i = 0; i < n; i++) seq.push(() => H.impact({ style: lines >= 2 ? 'HEAVY' : 'MEDIUM' }));
-        if (lines >= 3) seq.push(() => H.notification({ type: 'SUCCESS' }));
-        for (let i = 0; i < Math.min(Math.max(combo - 2, 0), 4); i++) seq.push(() => H.impact({ style: 'LIGHT' }));
-        seq.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) {} }, i * 70));
+        seq.push(() => H.impact({ style: 'HEAVY' }));
+        seq.push(() => H.impact({ style: lines >= 2 ? 'HEAVY' : 'MEDIUM' }));
+        for (let i = 1; i < Math.min(lines, 4); i++) seq.push(() => H.impact({ style: 'HEAVY' }));
+        if (lines >= 2 || combo >= 3) seq.push(() => H.notification({ type: 'SUCCESS' }));
+        if (lines >= 3) seq.push(() => H.vibrate({ duration: 250 }));
+        for (let i = 0; i < Math.min(Math.max(combo - 2, 0), 4); i++) seq.push(() => H.impact({ style: 'MEDIUM' }));
+        seq.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) {} }, i * 55));
         return;
       }
       const base = lines >= 4 ? [70, 30, 70, 30, 70, 30, 140] : lines === 3 ? [60, 30, 60, 30, 110] : lines === 2 ? [45, 30, 80] : [35];

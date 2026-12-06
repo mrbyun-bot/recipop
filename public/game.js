@@ -25,10 +25,22 @@ let S, RUN;
 
 /* ---------------- 사운드: 콤보가 이어질수록 음이 올라감 ---------------- */
 let AC = null;
+/* iOS: 첫 터치 때 오디오를 깨우고, 앱이 다시 열리면 이어서 재생 */
+function audioUnlock() {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') AC.resume();
+    const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0);
+  } catch (e) {}
+}
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+['pointerdown', 'touchstart', 'touchend', 'click'].forEach(ev => addEventListener(ev, audioUnlock, { passive: true, capture: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } });
 function tone(f, d, type, vol, delay) {
   if (!S || !S.sound) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') AC.resume();
     const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .08, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -46,6 +58,17 @@ function noise(d, vol) {
     src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
   } catch (e) {}
 }
+/* 줄 터질 때 '쿵' 하는 저음 */
+function boom(vol) {
+  if (!S || !S.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(42, t + .28);
+    g.gain.setValueAtTime(Math.min(vol, .45), t); g.gain.exponentialRampToValueAtTime(.0001, t + .34);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .36);
+  } catch (e) {}
+}
 const SCALE = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568];
 const SFX = {
   pick: () => tone(660, .05, 'triangle', .05),
@@ -53,8 +76,8 @@ const SFX = {
   clear: (lines, streak) => {
     const base = Math.min(streak, 6);
     noise(.25, .10 + lines * .03);
-    for (let i = 0; i < 2 + lines; i++) tone(SCALE[Math.min(base + i, SCALE.length - 1)], .22, 'triangle', .07, i * .05);
-    tone(110, .25, 'sine', .16);
+    for (let i = 0; i < 2 + lines; i++) tone(SCALE[Math.min(base + i, SCALE.length - 1)], .22, 'triangle', .09, i * .05);
+    boom(.22 + lines * .06);
   },
   dish: () => [784, 988, 1318].forEach((f, i) => tone(f, .18, 'sine', .06, i * .06)),
   coin: () => { tone(1568, .06, 'square', .03); tone(2093, .12, 'square', .03, .05); },
@@ -395,7 +418,7 @@ function juiceClear(lines, clear, origin, centers) {
   if (n >= 2) praise(T('praise')[Math.min(n - 2, 3)], PRAISE_C[Math.min(n - 2, 3)], 0);
   else if (st >= 2) praise(T('combo', { n: st }), COMBO_C[Math.min(st - 2, COMBO_C.length - 1)], 0);
   if (n >= 2 && st >= 2) setTimeout(() => praise(T('combo', { n: st }), COMBO_C[Math.min(st - 2, COMBO_C.length - 1)], 0), 420);
-  SFX.clear(n, st); PF.clearHaptic(n, st);
+  SFX.clear(n, st); PF.clearHaptic(n, st); shakeBoard(n, st);
 }
 function shards(el, color, n) {
   const r = el.getBoundingClientRect(), fx = $('fx'), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -717,3 +740,11 @@ PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
 if (S.hideIntro !== today()) intro(false);
 })();
+
+/* 줄 터질 때 냉장고 흔들림: 줄 수·콤보가 클수록 세게 */
+function shakeBoard(lines, combo) {
+  const f = $('fridge'); if (!f) return;
+  const a = Math.min(3 + lines * 2.5 + Math.max(combo - 1, 0), 14);
+  f.style.setProperty('--sh', a + 'px'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+  setTimeout(() => f.classList.remove('shake'), 420);
+}
