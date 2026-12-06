@@ -23,7 +23,7 @@
 
 | 도구 | 용도 |
 |---|---|
-| Node.js 20 이상 | https://nodejs.org 에서 LTS 설치 |
+| Node.js 24 이상 | https://nodejs.org 에서 LTS 설치 |
 | Xcode (App Store) | 아이폰 빌드. 설치 후 한 번 실행해서 추가 구성요소 설치 |
 | CocoaPods | 터미널에서 `sudo gem install cocoapods` (또는 `brew install cocoapods`) |
 | Android Studio | 안드로이드 빌드 |
