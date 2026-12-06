@@ -636,7 +636,7 @@ function renderCook() {
       return '<button type="button" class="crow' + (CK.chk[k] ? ' on' : '') + '" data-ck="' + k + '"><i class="ckb"></i><span class="cn">' + a[0] + (hint ? '<small>' + hint + '</small>' : '') + '</span><b class="amt">' + a[1] + '</b></button>'; }).join('') + '</div>';
     h += '<div class="cmeas">' + H.MBOX[H.lang(LG)] + '</div>';
   } else {
-    const s = x.steps[CK.i], help = H.step(s.t, LG), use = H.uses(s.t, all);
+    const s = x.steps[CK.i], ctx = { oven: x.steps.slice(0, CK.i).some(q => H.step(q.t, LG).techs.includes('bake')) }, help = H.step(s.t, LG, ctx), use = H.uses(s.t, all);
     h += '<div class="cno">' + T('stepN', { a: CK.i + 1, b: n }) + '</div><div class="ctext">' + H.gloss(s.t, LG) + '</div>';
     const bd = [];
     if (help.heat) { const hv = H.HEAT[help.heat]; bd.push('<span class="bd fire" title="' + hv.d[H.lang(LG)] + '">' + FLAME.repeat(Math.ceil(hv.n)) + hv[H.lang(LG)] + '</span>'); }
