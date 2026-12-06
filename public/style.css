@@ -508,3 +508,42 @@ html.native-banner .toast{bottom:auto}
 /* 줄 터질 때 흔들림 */
 #fridge.shake{animation:bshake .4s cubic-bezier(.36,.07,.19,.97)}
 @keyframes bshake{0%{transform:translate(0,0)}15%{transform:translate(calc(var(--sh)*-1),calc(var(--sh)*.5)) scale(1.015)}30%{transform:translate(var(--sh),calc(var(--sh)*-.4))}45%{transform:translate(calc(var(--sh)*-.6),calc(var(--sh)*.3))}60%{transform:translate(calc(var(--sh)*.4),0)}80%{transform:translate(calc(var(--sh)*-.15),0)}100%{transform:none}}
+/* 아래 조각 칸: 영역 표시 없이 배경 위에 바로 */
+.shelf{background:none!important;box-shadow:none!important;margin:0!important;padding:2px 0 6px!important}
+.slot,.slot.used{background:none!important;box-shadow:none!important}
+/* 냉장고 위아래 숨 쉴 여백 */
+#orders{margin-bottom:0!important}
+#boardWrap{padding:10px 0 12px!important}
+
+/* 요리 모드 — 초보 도우미 */
+#cookBody{position:relative}
+.cscroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:10px;text-align:left;padding:2px 2px 8px}
+.cready{margin:2px 0 2px;font-size:22px;font-family:var(--fd)}
+.ccard{background:#2D4459;border-radius:16px;padding:12px 14px}
+.ccard h4{margin:0 0 8px;font-size:13px;color:#9FB0C6;font-family:var(--fb);font-weight:700}
+.ctools{display:flex;flex-wrap:wrap;gap:6px}.ctools span{background:#253A4E;border-radius:10px;padding:6px 10px;font-size:13.5px;font-family:var(--fb);font-weight:700}
+.crow{display:flex;align-items:center;gap:10px;width:100%;padding:9px 0;border:0;border-bottom:1px solid #3A5268;background:none;color:inherit;text-align:left;font:inherit}
+.crow:last-child{border-bottom:0}
+.ckb{flex:0 0 22px;height:22px;border-radius:7px;border:2px solid #6F89A1;box-sizing:border-box}
+.crow.on .ckb{background:#3FD8B0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='%230F2A24' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat;border-color:#3FD8B0}
+.crow.on .cn{opacity:.55;text-decoration:line-through}
+.crow .cn{flex:1;font-family:var(--fb);font-weight:600;font-size:15px;line-height:1.3}
+.crow .cn small{display:block;font-size:11.5px;color:#9FB0C6;font-weight:500;text-decoration:none}
+.crow .amt{color:#FFD36B;font-family:var(--fb);font-weight:800;font-size:14px;white-space:nowrap}
+.cmeas{background:#2F6E68;border-radius:14px;padding:10px 12px;font-family:var(--fb);font-size:13px;line-height:1.6}
+.cscroll .cno{text-align:left;margin-top:2px}
+.cscroll .ctext{font-size:22px;line-height:1.42;padding:0;font-family:var(--fb);font-weight:800}
+.cbadges{display:flex;flex-wrap:wrap;gap:6px}
+.cbadges .bd{display:inline-flex;align-items:center;gap:2px;border-radius:999px;padding:5px 11px;font-size:13px;font-family:var(--fb);font-weight:700;background:#2D4459}
+.cbadges .bd b{color:#FFD36B;margin-left:3px}
+.cbadges .bd.fire{background:#FF7A5C;color:#fff}.cbadges .bd.fire svg{width:13px;height:13px}
+.cheat{font-size:12px;color:#9FB0C6;font-family:var(--fb);margin-top:-4px}
+.chow{margin:0;padding-left:18px;font-family:var(--fb);font-size:14.5px;line-height:1.55}.chow li{margin-bottom:5px}.chow li:last-child{margin:0}
+.cdone,.cwarn{border-radius:14px;padding:10px 12px;font-family:var(--fb);font-size:14px;line-height:1.5}
+.cdone{background:#2E5B3F}.cwarn{background:#5A3A2A}
+.cdone b,.cwarn b{display:block;font-size:12.5px;margin-bottom:2px}.cdone b{color:#8EF0B4}.cwarn b{color:#FFB18F}
+.cscroll .timer{margin:4px 0}
+.cnote{font-size:12px;color:#9FB0C6;text-align:center;font-family:var(--fb)}
+u.gw{text-decoration:none;border-bottom:2px dashed #FFD36B;cursor:pointer}
+.gpop{position:absolute;left:16px;right:16px;top:30%;z-index:5;background:#E9F2F7;color:#22364A;border-radius:16px;padding:14px 16px;font-family:var(--fb);font-size:14.5px;line-height:1.5;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:up .2s ease-out}
+.gpop b{display:block;font-size:15px;margin-bottom:4px}

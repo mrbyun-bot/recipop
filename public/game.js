@@ -620,21 +620,48 @@ function stopTimer() { if (CK && CK.iv) { clearInterval(CK.iv); CK.iv = null; PF
 let RING = null;
 function startRing() { stopRing(); let n = 0; const f = () => { SFX.alarm(); PF.haptic([200, 100, 200, 100, 200]); if (++n >= 30) stopRing(); }; f(); RING = setInterval(f, 2000); }
 function stopRing() { if (RING) { clearInterval(RING); RING = null; } }
+const FLAME = '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 1 2 2 3 3 3 0-3-1-5 0-8z" fill="currentColor"/></svg>';
 function renderCook() {
   const r = R(CK.id), x = r.real, n = x.steps.length, mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  const H = window.COOKHELP, LG = L.LANG, U = H.UI[H.lang(LG)], all = x.ing.concat(x.sauce);
+  CK.chk = CK.chk || {};
   let h = '<div class="shead"><span style="font-size:17px;font-weight:900;color:#8EE3CF">' + r.n + ' · ' + T('cookMode') + '</span><button class="x" type="button" id="ckX" aria-label="close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>';
   h += '<div class="cprog">' + Array.from({ length: n + 1 }, (_, i) => '<i class="' + (i <= CK.i + 1 ? 'on' : '') + '"></i>').join('') + '</div>';
-  if (CK.i < 0) h += '<div class="cbody" style="justify-content:flex-start;text-align:left;overflow:auto"><div class="cno" style="text-align:center">' + T('prepare') + '</div><div class="ilist">' + x.ing.concat(x.sauce).map(a => '<label><input type="checkbox"><span>' + a[0] + '</span><span class="amt">' + a[1] + '</span></label>').join('') + '</div></div>';
-  else { const s = x.steps[CK.i];
-    h += '<div class="cbody"><div class="cno">' + T('stepN', { a: CK.i + 1, b: n }) + '</div><div class="ctext">' + s.t + '</div>';
+  h += '<div class="cscroll">';
+  if (CK.i < 0) {
+    const tl = H.tools(x.steps.map(s => s.t), all, LG);
+    h += '<h2 class="cready">' + U.ready + '</h2>';
+    if (tl.length) h += '<div class="ccard"><h4>' + U.tools + '</h4><div class="ctools">' + tl.map(t => '<span>' + t + '</span>').join('') + '</div></div>';
+    h += '<div class="ccard"><h4>' + U.ingCk + ' · ' + x.serv + '</h4>' + all.map((a, k) => { const hint = H.measHint(a[1], LG);
+      return '<button type="button" class="crow' + (CK.chk[k] ? ' on' : '') + '" data-ck="' + k + '"><i class="ckb"></i><span class="cn">' + a[0] + (hint ? '<small>' + hint + '</small>' : '') + '</span><b class="amt">' + a[1] + '</b></button>'; }).join('') + '</div>';
+    h += '<div class="cmeas">' + H.MBOX[H.lang(LG)] + '</div>';
+  } else {
+    const s = x.steps[CK.i], help = H.step(s.t, LG), use = H.uses(s.t, all);
+    h += '<div class="cno">' + T('stepN', { a: CK.i + 1, b: n }) + '</div><div class="ctext">' + H.gloss(s.t, LG) + '</div>';
+    const bd = [];
+    if (help.heat) { const hv = H.HEAT[help.heat]; bd.push('<span class="bd fire" title="' + hv.d[H.lang(LG)] + '">' + FLAME.repeat(Math.ceil(hv.n)) + hv[H.lang(LG)] + '</span>'); }
+    use.forEach(u => bd.push('<span class="bd">' + u[0] + ' <b>' + u[1] + '</b></span>'));
+    if (bd.length) h += '<div class="cbadges">' + bd.join('') + '</div>';
+    if (help.heat) h += '<div class="cheat">' + H.HEAT[help.heat].d[H.lang(LG)] + '</div>';
+    if (help.how.length) h += '<div class="ccard"><h4>' + U.how + '</h4><ul class="chow">' + help.how.map(t => '<li>' + H.gloss(t, LG) + '</li>').join('') + '</ul></div>';
+    if (help.done) h += '<div class="cdone"><b>' + U.done + '</b>' + help.done + '</div>';
+    if (help.warn) h += '<div class="cwarn"><b>' + U.warn + '</b>' + help.warn + '</div>';
     if (s.sec) h += '<button class="timer' + (CK.end ? ' end' : CK.run ? ' run' : '') + '" type="button" id="ckT">' + (CK.end ? T('timeUp') : CK.run ? T('pause', { t: mmss(CK.left) }) : T('timerStart', { t: mmss(CK.left) })) + '</button>';
-    h += '</div>'; }
+    if (CK.i === 0 && /<u class="gw"/.test(h)) h += '<div class="cnote">' + U.tapWord + '</div>';
+  }
+  h += '</div>';
   const last = CK.i === n - 1;
   h += '<div class="cnav"><button class="cta alt" type="button" id="ckP"' + (CK.i < 0 ? ' disabled' : '') + '>' + T('prev') + '</button><button class="cta" type="button" id="ckN">' + (CK.i < 0 ? T('cookStart') : last ? T('done') : T('nextStep')) + '</button></div>';
+  const keep = CK.keepScroll ? ($('cookBody').querySelector('.cscroll') || {}).scrollTop || 0 : 0; CK.keepScroll = false;
   $('cookBody').innerHTML = h;
+  const sc = $('cookBody').querySelector('.cscroll'); if (sc) sc.scrollTop = keep;
   $('ckX').onclick = () => { stopTimer(); PF.keepAwake(false); close('cook'); openRecipe(CK.id); };
   $('ckP').onclick = () => go(-1); $('ckN').onclick = () => (last ? finishCook() : go(1));
-  const t = $('ckT'); if (t) t.onclick = toggleTimer;
+  const t = $('ckT'); if (t) t.onclick = () => { CK.keepScroll = true; toggleTimer(); };
+  $('cookBody').querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { const k = b.dataset.ck; CK.chk[k] = !CK.chk[k]; b.classList.toggle('on', !!CK.chk[k]); PF.haptic(5); });
+  $('cookBody').querySelectorAll('.gw').forEach(u => u.onclick = e => { e.stopPropagation(); const g = H.glossDef(+u.dataset.gw, LG); if (!g) return;
+    const old = $('cookBody').querySelector('.gpop'); if (old) old.remove();
+    const p = document.createElement('div'); p.className = 'gpop'; p.innerHTML = '<b>' + g.w + '</b>' + g.d; $('cookBody').appendChild(p); p.onclick = () => p.remove(); setTimeout(() => p.remove(), 6000); });
 }
 function go(d) { stopTimer(); CK.i += d; CK.end = false; CK.run = false; const s = R(CK.id).real.steps[CK.i]; CK.left = s && s.sec ? s.sec : 0; renderCook(); }
 function toggleTimer() {
@@ -642,7 +669,7 @@ function toggleTimer() {
   if (CK.run) { CK.run = false; stopTimer(); renderCook(); return; }
   CK.run = true; renderCook();
   PF.scheduleTimer(CK.left, R(CK.id).n);
-  CK.iv = setInterval(() => { CK.left--; if (CK.left <= 0) { stopTimer(); CK.run = false; CK.end = true; CK.left = 0; startRing(); } renderCook(); }, 1000);
+  CK.iv = setInterval(() => { CK.keepScroll = true; CK.left--; if (CK.left <= 0) { stopTimer(); CK.run = false; CK.end = true; CK.left = 0; startRing(); } renderCook(); }, 1000);
 }
 function finishCook() {
   stopTimer(); PF.keepAwake(false); close('cook');
@@ -734,7 +761,7 @@ function intro(fromMenu) {
 }
 
 /* 시작 */
-window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, renderHome, renderPlay, place, hideHand });
+window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand });
 load(); staticTexts(); fallingBlocks(); renderHome();
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
