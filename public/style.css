@@ -590,3 +590,17 @@ html.native-banner .modal:not(.center) .sheet,html.native-banner #cook .sheet{pa
 /* 광고 자리: 화면 전체 폭의 바닥 띠 (광고는 화면 가운데 기준으로 뜨기 때문) */
 html.native-banner #banner{background:transparent!important}
 html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(var(--adb) + env(safe-area-inset-bottom));background:#0F1A26;box-shadow:0 -1px 0 rgba(255,255,255,.06);z-index:50;pointer-events:none}
+/* 아주 작은 화면(높이 600 이하): 메인을 한 화면에 */
+@media (max-height:600px){
+  :root{--bh:46px;--bf:17px}
+  #home .door{padding:10px 18px 12px;gap:6px}
+  #home .magnets{padding:5px 8px!important}
+  .magnets .logoimg{width:min(64%,240px)!important}
+  #home .magnets::after{bottom:-10px}
+  .hcards{gap:6px}
+  .hcard{padding:8px 12px!important}
+  .hart{transform:scale(.8)}
+  .stamps span{height:32px!important}
+  .hbtns{gap:8px!important}
+  .htop{height:44px}
+}
