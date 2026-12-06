@@ -93,6 +93,11 @@ jobs:
           npm run build
           npx cap add ios
           npx cap sync ios
+          # 무음 스위치가 켜져 있어도 게임 소리·음악이 나게(다른 앱 음악과는 섞어서 재생)
+          AD=ios/App/App/AppDelegate.swift
+          perl -0pi -e 's/import UIKit/import UIKit\nimport AVFoundation/' "$AD"
+          perl -0pi -e 's/(didFinishLaunchingWithOptions[^\{]*\{)/$1\n        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])\n        try? AVAudioSession.sharedInstance().setActive(true)/' "$AD"
+          grep -n "AVAudioSession" "$AD"
           npx @capacitor/assets generate --ios --iconBackgroundColor '#1B2E42' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
 
       - name: Info.plist 채우기 (광고 앱 ID, 추적 문구, 암호화 신고)

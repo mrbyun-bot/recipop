@@ -29,13 +29,43 @@ let AC = null;
 function audioUnlock() {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state !== 'running') AC.resume();
+    if (AC.state !== 'running') { const p = AC.resume(); if (p && p.then) p.then(() => BGM.sync()).catch(e => LOG.err('resume', e)); } else BGM.sync();
     const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0);
   } catch (e) {}
 }
-try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+/* 무음 스위치가 켜져 있어도 게임 소리가 나도록 */
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+/* 배경 음악: bgm.m4a 를 받아 끊김 없이 반복 재생 */
+const BGM = {
+  buf: null, src: null, g: null, loading: false,
+  async load() {
+    if (this.buf || this.loading) return; this.loading = true;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      const ab = await (await fetch('bgm.m4a')).arrayBuffer();
+      this.buf = await new Promise((res, rej) => AC.decodeAudioData(ab, res, rej));
+      LOG.ev('bgm loaded', { sec: Math.round(this.buf.duration) });
+    } catch (e) { LOG.err('bgm load', e); }
+    this.loading = false; this.sync();
+  },
+  sync() {
+    const want = S && S.music !== false && !document.hidden;
+    if (want && !this.buf) { this.load(); return; }
+    if (want && !this.src && AC && AC.state === 'running') {
+      try {
+        const t = AC.currentTime, src = AC.createBufferSource(), g = AC.createGain();
+        src.buffer = this.buf; src.loop = true; src.loopStart = 0.048; src.loopEnd = this.buf.duration;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.26, t + 1.2);
+        src.connect(g); g.connect(AC.destination); src.start(0, 0.048); this.src = src; this.g = g;
+      } catch (e) { LOG.err('bgm start', e); }
+    } else if (!want && this.src) {
+      const src = this.src, g = this.g; this.src = null;
+      try { const t = AC.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + 0.3); src.stop(t + 0.35); } catch (e) {}
+    }
+  }
+};
 ['pointerdown', 'touchstart', 'touchend', 'click'].forEach(ev => addEventListener(ev, audioUnlock, { passive: true, capture: true }));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') { try { AC.resume().then(() => BGM.sync()); } catch (e) {} } else BGM.sync(); });
 function tone(f, d, type, vol, delay) {
   if (!S || !S.sound) return;
   try {
@@ -129,6 +159,7 @@ function newPiece() {
 }
 const emptyGrid = () => Array.from({ length: N }, () => Array(N).fill(null));
 function newRun(mode, opts) {
+  try { LOG.ev('run', { mode, day: S.day }); } catch (e) {}
   opts = opts || {};
   const d = S.day, cfg = mode === 'day' ? levelCfg(d) : { stage: stageOfDay(S.day), target: 0, prefill: 6, ice: 0 };
   if (opts.clean) { cfg.prefill = 0; cfg.ice = 0; }
@@ -255,7 +286,8 @@ function levelScreen() {
 /* ---------------- 플레이 렌더 ---------------- */
 const gridEl = $('grid'), cells = [];
 for (let i = 0; i < N * N; i++) { const c = document.createElement('div'); c.className = 'cell'; gridEl.appendChild(c); cells.push(c); }
-function enterPlay() { showScreen('play'); renderPlay(); if (!RUN.tray.some(p => p && anyFit(p))) setTimeout(stuck, 600); }
+function enterPlay() {
+  try { const fl = fullLines(RUN.grid); if (fl.length) { LOG.ev('repair full lines', { n: fl.length }); fl.forEach(l => lineCells(l).forEach(([x, y]) => { RUN.grid[y][x] = null; })); save(); } } catch (e) { LOG.err('repair', e); } showScreen('play'); renderPlay(); if (!RUN.tray.some(p => p && anyFit(p))) setTimeout(stuck, 600); }
 function renderTop() {
   coinsUI();
   if (RUN.mode === 'day') {
@@ -335,6 +367,7 @@ function place(i, bx, by) {
   RUN.tray[i] = null; RUN.placed++; RUN.score += p.cells.length; hideHand();
   renderGrid(placed); SFX.place(); PF.haptic(10);
   const lines = fullLines(RUN.grid);
+  try { LOG.ev('place', { day: RUN.day, mode: RUN.mode, n: p.cells.length, at: [bx, by], lines: lines.length, fill: RUN.grid.map(r => r.map(v => v ? 1 : 0).join('')).join('/') }); } catch (e) {}
   if (!lines.length) { if (RUN.streak) { RUN.life = (RUN.life || 0) - 1; if (RUN.life <= 0) RUN.streak = 0; } renderCombo(); renderTop(); after(); return; }
   busy = true; RUN.streak++; RUN.life = COMBO_LIFE; renderCombo(true);
   const origin = (() => { let sx = 0, sy = 0; placed.forEach(idx => { sx += idx % N; sy += Math.floor(idx / N); }); return [sx / placed.size, sy / placed.size]; })();
@@ -342,8 +375,8 @@ function place(i, bx, by) {
   const centers = lines.map(lineCenter);
   const clear = new Map(); lines.forEach(l => lineCells(l).forEach(([x, y]) => clear.set(y * N + x, RUN.grid[y][x])));
   const willEmpty = (() => { const g = RUN.grid.map(r => r.slice()); clear.forEach((k, idx) => { if (!RUN.ice[idx]) g[Math.floor(idx / N)][idx % N] = null; }); return g.every(r => r.every(v => !v)); })();
-  juiceClear(lines, clear, origin, centers);
-  setTimeout(() => {
+  try { juiceClear(lines, clear, origin, centers); } catch (e) { LOG.err('juiceClear', e); }
+  setTimeout(() => { try {
     clear.forEach((k, idx) => { if (RUN.ice[idx]) delete RUN.ice[idx]; else RUN.grid[Math.floor(idx / N)][idx % N] = null; });
     renderGrid();
     const evs = [], mult = lines.length, bonus = Math.max(1, RUN.streak);
@@ -369,6 +402,7 @@ function place(i, bx, by) {
     busy = false; save();
     playDishes(evs, () => { if (win) endLevel(true); });
     if (!win) after();
+    } catch (e) { LOG.err('clear', e); busy = false; try { renderGrid(); renderTop(); after(); } catch (e2) {} }
   }, 330);
 }
 const COMBO_LIFE = 3;
@@ -504,6 +538,7 @@ function yasik(cb) {
 }
 const calcStars = () => (RUN.continued ? 1 : RUN.placed / RUN.target <= 7 ? 3 : RUN.placed / RUN.target <= 10 ? 2 : 1);
 function endLevel(win) {
+  try { LOG.ev('end', { win, day: RUN && RUN.day, served: RUN && RUN.served, score: RUN && RUN.score }); } catch (e) {}
   hideHand();
   const day = RUN.mode === 'day';
   if (day && win) {
@@ -743,11 +778,15 @@ function openMenu() {
   const seg = (opts, cur, attr) => '<div class="seg">' + opts.map(([v, t]) => '<button type="button" data-' + attr + '="' + v + '" class="' + (v === cur ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
   $('menuBody').innerHTML = '<div class="shead"><h2>' + T('settings') + '</h2>' + X('menuM') + '</div>' +
     '<button class="cta alt" type="button" id="mSnd">' + T('sound') + ' · ' + (S.sound ? T('on') : T('off')) + '</button>' +
+    '<button class="cta alt" type="button" id="mMus">' + T('music') + ' · ' + (S.music !== false ? T('on') : T('off')) + '</button>' +
+    '<button class="cta alt" type="button" id="mLog">' + T('sendLog') + '</button>' +
     '<span class="mlabel">' + T('lang') + '</span>' + seg(Object.entries(L.LANGS), L.LANG, 'lang') +
     '<span class="mlabel">' + T('food') + '</span>' + seg(Object.keys(L.PACKS_N).map(k => [k, L.PACKS_N[k][L.LANG]]), L.PACK, 'pack') +
     '<button class="cta alt" type="button" id="mHow">' + T('howto') + '</button><button class="cta alt" type="button" id="mReset">' + T('reset') + '</button><p class="note">' + T('title') + ' · ' + T('ver') + '</p>';
   open('menuM');
   $('mSnd').onclick = () => { S.sound = !S.sound; save(); $('mSnd').textContent = T('sound') + ' · ' + (S.sound ? T('on') : T('off')); };
+  $('mMus').onclick = () => { S.music = S.music === false; save(); $('mMus').textContent = T('music') + ' · ' + (S.music !== false ? T('on') : T('off')); BGM.sync(); };
+  $('mLog').onclick = () => LOG.share().then(r => toast(r === 'fail' ? T('logFail') : T('logDone')));
   $('menuBody').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang !== L.LANG) { save(); L.set(b.dataset.lang, null); } });
   $('menuBody').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { if (b.dataset.pack !== L.PACK) { save(); L.set(null, b.dataset.pack); } });
   $('mHow').onclick = () => { close('menuM'); intro(true); };
@@ -760,9 +799,23 @@ function intro(fromMenu) {
   $('inOk').onclick = () => { const c = $('inHide'); if (c && c.checked) { S.hideIntro = today(); save(); } close('introM'); };
 }
 
+/* 첫 화면: 재료 블록이 떨어져 한 줄을 채우고 '팡' 터지면서 로고 등장 */
+function loader() {
+  const LD = $('loader'); if (!LD) return;
+  setTimeout(() => { if (LD.isConnected) LD.remove(); }, 6000);
+  const tip = { ko: '냉장고 채우는 중…', en: 'Stocking the fridge…', ja: '冷蔵庫をつめています…' };
+  $('ldTip').textContent = tip[L.LANG] || tip.ko;
+  const keys = Object.keys(ING).sort(() => Math.random() - .5).slice(0, 6), B = $('ldBoard');
+  B.innerHTML = keys.map((k, i) => '<div class="cell f ld-c" style="--t1:' + img(k) + ';animation-delay:' + (0.15 + i * 0.16).toFixed(2) + 's">' + icon(k) + '</div>').join('');
+  const bar = $('ldBarI'); requestAnimationFrame(() => { bar.style.width = '100%'; });
+  setTimeout(() => { B.classList.add('pop'); try { SFX.clear(1, 1); } catch (e) {} }, 1350);
+  setTimeout(() => LD.classList.add('logo'), 1500);
+  const done = () => { LD.classList.add('out'); setTimeout(() => LD.remove(), 450); };
+  setTimeout(done, 2600);
+}
 /* 시작 */
 window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand });
-load(); staticTexts(); fallingBlocks(); renderHome();
+load(); staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
 if (S.hideIntro !== today()) intro(false);
@@ -770,7 +823,7 @@ if (S.hideIntro !== today()) intro(false);
 
 /* 줄 터질 때 냉장고 흔들림: 줄 수·콤보가 클수록 세게 */
 function shakeBoard(lines, combo) {
-  const f = $('fridge'); if (!f) return;
+  const f = document.getElementById('fridge'); if (!f) return;
   const a = Math.min(3 + lines * 2.5 + Math.max(combo - 1, 0), 14);
   f.style.setProperty('--sh', a + 'px'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
   setTimeout(() => f.classList.remove('shake'), 420);

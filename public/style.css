@@ -549,3 +549,44 @@ u.gw{text-decoration:none;border-bottom:2px dashed #FFD36B;cursor:pointer}
 /* 팝업은 광고 위쪽 공간에만: 아래 빈 공간 없음 */
 html.native-banner .modal{bottom:calc(var(--adb) + env(safe-area-inset-bottom))}
 html.native-banner .modal:not(.center) .sheet,html.native-banner #cook .sheet{padding-bottom:16px}
+/* 메인: 냉장고 느낌 + 로고 명판 */
+#home .door{overflow:visible;margin-bottom:14px}
+#home .magnets{position:relative;background:#1B2E42;border:4px solid #F6C453;border-radius:22px;padding:14px 12px!important;
+  box-shadow:inset 0 0 0 3px #1B2E42,inset 0 0 0 5px rgba(246,196,83,.45),0 5px 0 rgba(0,0,0,.22);
+  background-image:radial-gradient(circle at 11px 11px,#FFE7A6 0 3.5px,#B8892A 4px,transparent 5px),radial-gradient(circle at calc(100% - 11px) 11px,#FFE7A6 0 3.5px,#B8892A 4px,transparent 5px),radial-gradient(circle at 11px calc(100% - 11px),#FFE7A6 0 3.5px,#B8892A 4px,transparent 5px),radial-gradient(circle at calc(100% - 11px) calc(100% - 11px),#FFE7A6 0 3.5px,#B8892A 4px,transparent 5px)}
+#home .magnets::after{content:'';position:absolute;left:-28px;right:-28px;bottom:calc(-1 * clamp(12px,2.2vh,18px) - 7px);height:7px;background:linear-gradient(180deg,#1E7466,#62D3BD);box-shadow:0 1px 0 rgba(255,255,255,.25)}
+#home .magnets::before{content:'';position:absolute;right:-19px;top:18%;width:8px;height:64%;border-radius:6px;background:linear-gradient(90deg,#FFFFFF,#CFDCE2);box-shadow:0 3px 0 rgba(23,81,76,.35)}
+#home .door .handle{top:auto;bottom:38%;height:26%}
+#home .door .hinge{display:block;left:-5px;width:9px;height:30px;border-radius:5px;background:linear-gradient(90deg,#C9D6DC,#F2F6F8);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+#home .door .hinge.t{top:42px}#home .door .hinge.b{top:auto;bottom:42px}
+#home .door::after{content:'';position:absolute;bottom:-20px;left:34px;right:34px;height:12px;pointer-events:none;
+  background:linear-gradient(#0E1925,#0E1925) left top/40px 100% no-repeat,linear-gradient(#0E1925,#0E1925) right top/40px 100% no-repeat;border-radius:0 0 8px 8px}
+#home .magnets{margin-bottom:12px}
+#home .magnets::after{bottom:-21px}
+@media (max-height:720px){#home .magnets{padding:8px 10px!important;margin-bottom:4px}#home .magnets::after{bottom:-13px}#home .door{gap:10px}.magnets .logoimg{width:min(72%,300px)!important}}
+
+/* 첫 로딩 화면 */
+#loader{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+  background:radial-gradient(120% 80% at 50% 38%,#2E4E6C 0%,#1B2E42 55%,#121F2D 100%);transition:opacity .45s ease}
+#loader.out{opacity:0;pointer-events:none}
+.ld-glow{position:absolute;left:50%;top:36%;width:120vw;height:120vw;max-width:620px;max-height:620px;transform:translate(-50%,-50%);
+  background:conic-gradient(from 0deg,rgba(255,211,107,.10),transparent 12%,rgba(255,211,107,.10) 25%,transparent 37%,rgba(255,211,107,.10) 50%,transparent 62%,rgba(255,211,107,.10) 75%,transparent 87%);
+  border-radius:50%;animation:ldspin 14s linear infinite;opacity:0;transition:opacity .6s}
+#loader.logo .ld-glow{opacity:1}
+@keyframes ldspin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.ld-logo{width:min(82vw,380px);height:auto;transform:scale(.2) translateY(30px);opacity:0;position:relative;z-index:1}
+#loader.logo .ld-logo{animation:ldlogo .7s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes ldlogo{0%{transform:scale(.2) translateY(30px);opacity:0}60%{opacity:1}100%{transform:scale(1) translateY(0);opacity:1}}
+.ld-board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:min(76vw,320px);padding:8px;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 2px 6px rgba(0,0,0,.25);position:relative;z-index:1}
+.ld-board .ld-c{aspect-ratio:1;opacity:0;transform:translateY(-60vh);animation:ldfall .45s cubic-bezier(.35,1.4,.6,1) forwards}
+@keyframes ldfall{0%{opacity:1;transform:translateY(-60vh)}70%{transform:translateY(6px) scaleY(.9)}100%{opacity:1;transform:none}}
+.ld-board.pop .ld-c{animation:ldpop .4s ease-in forwards!important;opacity:1;transform:none}
+.ld-board.pop .ld-c:nth-child(2){animation-delay:.03s!important}.ld-board.pop .ld-c:nth-child(3){animation-delay:.06s!important}.ld-board.pop .ld-c:nth-child(4){animation-delay:.09s!important}.ld-board.pop .ld-c:nth-child(5){animation-delay:.12s!important}.ld-board.pop .ld-c:nth-child(6){animation-delay:.15s!important}
+@keyframes ldpop{0%{transform:scale(1);filter:brightness(1)}40%{transform:scale(1.25);filter:brightness(1.5)}100%{transform:scale(0);opacity:0}}
+.ld-bar{width:min(60vw,240px);height:12px;border-radius:8px;background:rgba(0,0,0,.3);overflow:hidden;position:relative;z-index:1;box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
+.ld-bar i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#FFD36B,#FF8A5B);transition:width 2.3s cubic-bezier(.4,.1,.3,1)}
+.ld-tip{margin:-12px 0 0;color:#9FB0C6;font-family:var(--fb);font-weight:700;font-size:14px;position:relative;z-index:1}
+#loader.logo .ld-board{opacity:0;transition:opacity .35s .35s}
+/* 광고 자리: 화면 전체 폭의 바닥 띠 (광고는 화면 가운데 기준으로 뜨기 때문) */
+html.native-banner #banner{background:transparent!important}
+html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(var(--adb) + env(safe-area-inset-bottom));background:#0F1A26;box-shadow:0 -1px 0 rgba(255,255,255,.06);z-index:50;pointer-events:none}
