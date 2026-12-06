@@ -132,8 +132,7 @@ function coinsUI() { document.querySelectorAll('.cv').forEach(e => { e.textConte
 const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
 function staticTexts() {
   const MC = [['#FF7A5C', '#C94A2E'], ['#FFCB4D', '#C98A06'], ['#5C8FEB', '#3460B8'], ['#FFFFFF', '#B9C6CC'], ['#A983E8', '#7650BC']];
-  let ci = 0; $('logoT').innerHTML = [...T('title')].map((ch, i) => { if (ch === ' ') return '<span class="sp"></span>'; const c = MC[ci++ % MC.length]; return '<span style="--c:' + c[0] + ';--d:' + c[1] + ';--r:' + ((i % 2 ? 1 : -1) * (3 + (i * 7) % 5)) + 'deg;--dl:' + (i * .07) + 's">' + ch + '</span>'; }).join('');
-  const tl = [...T('title')].filter(c => c !== ' ').length; $('logoT').style.setProperty('--fs', Math.min(64, Math.floor(300 / Math.max(tl, 3) * (L.LANG === 'en' ? 1.25 : 1))) + 'px');
+  $('logoT').innerHTML = '<img class="logoimg" src="logo.png" alt="Recipop" draggable="false">';
   $('logoS').textContent = T('sub'); $('hEndlessT').textContent = T('endless'); $('hBookT').textContent = T('book');
   $('bannerT').innerHTML = T('bannerAd'); $('bannerRm').textContent = T('removeAds');
   $('bookT').textContent = T('book'); $('bookNote').textContent = T('bookNote'); $('shopT').textContent = T('shop'); $('shopDemo').textContent = T('demo');
@@ -178,7 +177,7 @@ function renderHome() {
   showScreen('home'); fitLogo();
 }
 function fitLogo() {
-  const el = $('logoT'); if (!el.clientWidth) return; let fs = 64; el.style.setProperty('--fs', fs + 'px');
+  const el = $('logoT'); if (!el.clientWidth || el.querySelector('img')) return; let fs = 64; el.style.setProperty('--fs', fs + 'px');
   while (fs > 26 && (el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > fs * 1.3)) { fs -= 2; el.style.setProperty('--fs', fs + 'px'); }
 }
 addEventListener('resize', () => { if (app.classList.contains('s-home')) fitLogo(); });
