@@ -806,11 +806,12 @@ const TIPS = {
   en: ['Stocking the fridge…', 'Chopping onions…', 'Cracking eggs…', 'Simmering the broth…', 'Preheating the pan…', 'Slicing green onions…', 'Taste-testing…', 'Fluffing the rice…', 'Looking for the pot lid…', 'Flipping through recipes…', 'Lining up ingredients…', 'Patting the tofu dry…', 'Checking on the kimchi…', 'Adding a drop of sesame oil…', 'Mincing garlic…', 'Tying the apron…', 'Getting ready for guests…', 'Adjusting the heat…', 'Polishing spoons…', 'Spreading tasty smells…'],
   ja: ['冷蔵庫をつめています…', '玉ねぎを切っています…', '卵を割っています…', 'だしをとっています…', 'フライパンを温めています…', 'ねぎを刻んでいます…', '味見しています…', 'ごはんを蒸らしています…', '鍋のふたを探しています…', 'レシピをめくっています…', '材料を並べています…', '豆腐の水気をきっています…', 'キムチの具合を見ています…', 'ごま油をひとたらし…', 'にんにくをみじん切り中…', 'エプロンをしめています…', 'お客さんを迎える準備中…', '火加減を調整しています…', 'スプーンをみがいています…', 'いいにおいを広げています…']
 };
-function tipCycle(el, every) {
-  const list = (TIPS[L.LANG] || TIPS.ko).slice().sort(() => Math.random() - .5); let i = 0;
-  el.textContent = list[0];
-  const iv = setInterval(() => { el.classList.add('sw'); setTimeout(() => { i = (i + 1) % list.length; el.textContent = list[i]; el.classList.remove('sw'); }, 160); }, every || 700);
-  return () => clearInterval(iv);
+function tipCycle(el) {
+  /* 로딩 한 번에 문구 하나: 매번 무작위, 바로 전 문구와는 겹치지 않게 */
+  const list = TIPS[L.LANG] || TIPS.ko; let i;
+  do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === tipCycle.last);
+  tipCycle.last = i; el.textContent = list[i];
+  return () => {};
 }
 /* 화면 사이 짧은 로딩: 블록 4개가 떨어지고 문구가 바뀜 */
 let qlBusy = false;
