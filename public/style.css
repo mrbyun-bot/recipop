@@ -488,8 +488,6 @@ body{box-sizing:border-box;padding-left:env(safe-area-inset-left);padding-right:
 html.native-banner{--adb:calc(var(--adh,60px) + 4px)}
 html.native-banner #banner{display:flex!important;height:calc(var(--adb) + env(safe-area-inset-bottom));padding:0;background:#14222F}
 html.native-banner #banner>*{visibility:hidden}
-html.native-banner .sheet{padding-bottom:calc(env(safe-area-inset-bottom) + var(--adb) + 16px)}
-html.native-banner #cook .sheet,html.native-banner .adbox{padding-bottom:calc(env(safe-area-inset-bottom) + var(--adb) + 16px)}
 html.native-banner .toast{bottom:auto}
 /* 냉장고 판을 화면에 꽉 차게 */
 #play{padding-left:6px;padding-right:6px;gap:4px}
@@ -547,3 +545,7 @@ html.native-banner .toast{bottom:auto}
 u.gw{text-decoration:none;border-bottom:2px dashed #FFD36B;cursor:pointer}
 .gpop{position:absolute;left:16px;right:16px;top:30%;z-index:5;background:#E9F2F7;color:#22364A;border-radius:16px;padding:14px 16px;font-family:var(--fb);font-size:14.5px;line-height:1.5;box-shadow:0 12px 30px rgba(0,0,0,.5);animation:up .2s ease-out}
 .gpop b{display:block;font-size:15px;margin-bottom:4px}
+
+/* 팝업은 광고 위쪽 공간에만: 아래 빈 공간 없음 */
+html.native-banner .modal{bottom:calc(var(--adb) + env(safe-area-inset-bottom))}
+html.native-banner .modal:not(.center) .sheet,html.native-banner #cook .sheet{padding-bottom:16px}

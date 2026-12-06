@@ -45,7 +45,7 @@
       try {
         de.classList.add('native-banner');
         if (!this._adL) { this._adL = true; P().AdMob.addListener('bannerAdSizeChanged', s => { if (s && s.height) de.style.setProperty('--adh', Math.ceil(s.height) + 'px'); }); }
-        await P().AdMob.showBanner({ adId: CFG().ADS.banner, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0, isTesting: !!CFG().ADS_TEST });
+        await P().AdMob.showBanner({ adId: CFG().ADS.banner, adSize: 'BANNER', position: 'BOTTOM_CENTER', margin: 0, isTesting: !!CFG().ADS_TEST });
       } catch (e) {}
     },
     async hideBanner() {
