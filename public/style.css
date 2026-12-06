@@ -609,3 +609,8 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 #home .magnets .logoimg{width:100%!important;max-width:440px}
 @media (max-height:720px){#home .magnets{padding:6px 4px!important}#home .magnets .logoimg{width:96%!important}}
 @media (max-height:600px){#home .magnets .logoimg{width:86%!important}}
+/* 로고 명판: 밝은 나무 도마 (손잡이 오른쪽), 로고는 도마 몸통 가운데 */
+#home .magnets{background:url(board-maple.png) center/100% 100% no-repeat!important;border:0!important;box-shadow:none!important;border-radius:0!important;aspect-ratio:1770/506;height:auto!important;padding:0 17% 7.5% 2%!important;display:flex!important;align-items:center;justify-content:center;width:100%!important;margin-bottom:12px}
+#home .magnets .logoimg{width:92%!important;max-width:none!important;filter:drop-shadow(0 3px 2px rgba(60,30,10,.35))}
+@media (max-height:720px){#home .magnets .logoimg{width:92%!important}}
+@media (max-height:600px){#home .magnets{width:88%!important}}
