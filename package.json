@@ -9,7 +9,7 @@
     "sync": "vite build && npx cap sync",
     "ios": "vite build && npx cap sync ios && npx cap open ios",
     "android": "vite build && npx cap sync android && npx cap open android",
-    "assets": "npx @capacitor/assets generate --iconBackgroundColor '#3BB29C' --splashBackgroundColor '#1B2E42'"
+    "assets": "npx @capacitor/assets generate --iconBackgroundColor '#1B2E42' --splashBackgroundColor '#1B2E42'"
   },
   "dependencies": {
     "@capacitor-community/admob": "latest",

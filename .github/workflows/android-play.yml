@@ -92,7 +92,7 @@ jobs:
           npm run build
           npx cap add android
           npx cap sync android
-          npx @capacitor/assets generate --android --iconBackgroundColor '#3BB29C' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
+          npx @capacitor/assets generate --android --iconBackgroundColor '#1B2E42' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
 
       - name: 앱 ID·버전·광고 앱 ID 넣기
         run: |

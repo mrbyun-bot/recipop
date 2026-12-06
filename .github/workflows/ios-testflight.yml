@@ -93,7 +93,7 @@ jobs:
           npm run build
           npx cap add ios
           npx cap sync ios
-          npx @capacitor/assets generate --ios --iconBackgroundColor '#3BB29C' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
+          npx @capacitor/assets generate --ios --iconBackgroundColor '#1B2E42' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
 
       - name: Info.plist 채우기 (광고 앱 ID, 추적 문구, 암호화 신고)
         run: |
