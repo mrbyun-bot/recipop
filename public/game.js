@@ -1,0 +1,720 @@
+(function () {
+'use strict';
+const ING = window.ING, RECIPES = window.RECIPES, STAGES = window.STAGES, SHOP = window.SHOP, PF = window.Platform, T = window.T, L = window.LOCALE;
+const N = 8, SAVE = 'fridge-pop-v4-' + L.PACK;
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+const icon = k => '<svg aria-hidden="true"><use href="#i-' + k + '"/></svg>';
+const _mix = (h, w, t) => { const p = s => parseInt(s, 16), a = [p(h.slice(1, 3)), p(h.slice(3, 5)), p(h.slice(5, 7))], b = [p(w.slice(1, 3)), p(w.slice(3, 5)), p(w.slice(5, 7))]; return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const TINT = {};
+const tintV = k => TINT[k] || (TINT[k] = (c => [_mix(c, '#FFFFFF', .72), _mix(c, '#FFFFFF', .5), _mix(c, '#2B3A4E', .05)])((ING[k] && ING[k].bg) || '#CCCCCC'));
+const img = k => { const t = tintV(k); return t[0] + ';--t2:' + t[1] + ';--t3:' + t[2]; }; // '--t1:' 뒤에 붙여 씀
+const STAR = on => '<svg viewBox="0 0 24 24" class="' + (on ? 'on' : 'off') + '" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z" fill="#FFC93A" stroke="#D99A12" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+const R = id => RECIPES.find(r => r.id === id);
+const app = $('app');
+const BASE = ['#', '##', '###', '####', '#####', '##/##', '###/###', '###/###/###', '#./##', '#../###', '#../#../###', '###/.#.', '.##/##.', '##./.##', '#.../####', '#./#./##', '.#./###/.#.', '#./##/.#', '##/#./#.'];
+const SHAPES = (() => {
+  const toCells = s => { const c = []; s.split('/').forEach((row, y) => row.split('').forEach((ch, x) => { if (ch === '#') c.push([x, y]); })); return c; };
+  const norm = c => { const mx = Math.min(...c.map(p => p[0])), my = Math.min(...c.map(p => p[1])); return c.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
+  const seen = new Set(), out = [];
+  BASE.forEach(b => { let c = toCells(b); for (let f = 0; f < 2; f++) { for (let r = 0; r < 4; r++) { c = norm(c.map(([x, y]) => [y, -x])); const k = JSON.stringify(c); if (!seen.has(k)) { seen.add(k); out.push(c); } } c = c.map(([x, y]) => [-x, y]); } });
+  return out;
+})();
+const CONTINUE_COST = 200;
+let S, RUN;
+
+/* ---------------- 사운드: 콤보가 이어질수록 음이 올라감 ---------------- */
+let AC = null;
+function tone(f, d, type, vol, delay) {
+  if (!S || !S.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .08, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .03);
+  } catch (e) {}
+}
+function noise(d, vol) {
+  if (!S || !S.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const len = AC.sampleRate * d, buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
+    f.type = 'highpass'; f.frequency.value = 900; src.buffer = buf; g.gain.value = vol || .12;
+    src.connect(f); f.connect(g); g.connect(AC.destination); src.start();
+  } catch (e) {}
+}
+const SCALE = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568];
+const SFX = {
+  pick: () => tone(660, .05, 'triangle', .05),
+  place: () => { tone(180, .09, 'sine', .14); tone(360, .06, 'triangle', .05, .01); },
+  clear: (lines, streak) => {
+    const base = Math.min(streak, 6);
+    noise(.25, .10 + lines * .03);
+    for (let i = 0; i < 2 + lines; i++) tone(SCALE[Math.min(base + i, SCALE.length - 1)], .22, 'triangle', .07, i * .05);
+    tone(110, .25, 'sine', .16);
+  },
+  dish: () => [784, 988, 1318].forEach((f, i) => tone(f, .18, 'sine', .06, i * .06)),
+  coin: () => { tone(1568, .06, 'square', .03); tone(2093, .12, 'square', .03, .05); },
+  cat: () => { tone(760, .22, 'sawtooth', .03); tone(560, .3, 'sawtooth', .03, .18); },
+  bad: () => tone(160, .1, 'square', .04),
+  win: () => [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .3, 'triangle', .08, i * .1)),
+  lose: () => [392, 330, 262].forEach((f, i) => tone(f, .3, 'triangle', .07, i * .15)),
+  alarm: () => [0, .25, .5, .75].forEach(d => tone(988, .18, 'square', .06, d))
+};
+
+/* ---------------- 저장 ---------------- */
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function freshSave() { return { day: 1, stars: {}, coins: 200, made: {}, cooked: {}, preview: {}, boost: { clean: 1, regular: 1 }, noAds: false, allBook: false, sound: true, best: 0, hideIntro: '', clears: 0, adCoin: { d: '', n: 0 }, att: { n: 0, last: '' }, starter: false, pass: { left: 0, last: '' }, run: null }; }
+function save() { try { S.run = RUN; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
+function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; return; } } catch (e) {} S = freshSave(); RUN = null; }
+
+/* ---------------- 레벨 ---------------- */
+function stageOfDay(d) { let i = 0; window.STAGE_DAY.forEach((s, j) => { if (d >= s && j < STAGES.length) i = j; }); return i; }
+function levelCfg(d) { return { stage: stageOfDay(d), target: Math.min(2 + Math.ceil(d / 2), 12), prefill: d <= 2 ? 0 : Math.min(3 + Math.floor(d / 2), 18), ice: d < 8 ? 0 : Math.min(2 + Math.floor((d - 8) / 3), 10) }; }
+const ings = () => STAGES[RUN.stage].ing;
+const availRecipes = () => RECIPES.filter(r => r.need.every(k => ings().includes(k)));
+function newOrder(ex) {
+  ex = ex || [];
+  const av = availRecipes().filter(r => !ex.includes(r.id) && r.need.length <= (RUN.day <= 3 && RUN.mode === 'day' ? 2 : RUN.day <= 10 ? 3 : 4));
+  const pool = av.length ? av : availRecipes().filter(r => !ex.includes(r.id));
+  const td = todayDish(); if (pool.some(r => r.id === td.id) && Math.random() < .3) return { id: td.id, who: pick(window.WHO) };
+  const unmade = pool.filter(r => !S.made[r.id]);
+  const r = unmade.length && Math.random() < .5 ? pick(unmade) : pick(pool);
+  return { id: r.id, who: pick(window.WHO) };
+}
+function pickShape() {
+  const early = RUN.mode === 'day' && RUN.day <= 2, mid = RUN.mode === 'day' && RUN.day <= 5;
+  const maxN = early ? 4 : mid ? 5 : 9;
+  // 한 칸·두 칸 블록은 아주 드물게(약 1%, 2~3%)
+  const w = n => (n === 1 ? .4 : n === 2 ? .9 : n === 3 ? 12 : n === 4 ? 12 : n === 5 ? 6 : n === 6 ? 3 : 1.5);
+  const cnt = n => SHAPES.filter(d => d.length === n).length;
+  const pool = SHAPES.filter(c => c.length <= maxN);
+  let tot = 0; pool.forEach(c => { tot += w(c.length) / cnt(c.length); });
+  let r = Math.random() * tot;
+  for (const c of pool) { r -= w(c.length) / cnt(c.length); if (r <= 0) return c; }
+  return pool[pool.length - 1];
+}
+function newPiece() {
+  const u = ings(), pool = [];
+  RUN.orders.forEach(o => R(o.id).need.forEach(k => pool.push(k, k, k)));
+  const one = () => (Math.random() < .7 && pool.length ? pick(pool) : pick(u));
+  const mono = Math.random() < .4, base = one();
+  return { cells: pickShape().map(([x, y]) => ({ x, y, k: mono ? base : one() })) };
+}
+const emptyGrid = () => Array.from({ length: N }, () => Array(N).fill(null));
+function newRun(mode, opts) {
+  opts = opts || {};
+  const d = S.day, cfg = mode === 'day' ? levelCfg(d) : { stage: stageOfDay(S.day), target: 0, prefill: 6, ice: 0 };
+  if (opts.clean) { cfg.prefill = 0; cfg.ice = 0; }
+  if (opts.regular) cfg.target = Math.max(1, cfg.target - 1);
+  RUN = { mode, day: d, stage: cfg.stage, target: cfg.target, served: 0, placed: 0, continued: 0, score: 0, streak: 0, grid: emptyGrid(), ice: {}, tray: [], orders: [], tut: mode === 'day' && d === 1 };
+  RUN.orders = [newOrder()]; if (mode === 'endless' || cfg.target > 1) RUN.orders.push(newOrder([RUN.orders[0].id]));
+  if (RUN.tut) {
+    const r0 = RECIPES[0], r1 = RECIPES[1], [a, b] = r0.need;
+    RUN.orders = [{ id: r0.id, who: window.WHO[6] }, { id: r1.id, who: window.WHO[7] }];
+    [a, b, a, b, a, b].forEach((k, x) => { RUN.grid[7][x] = k; });
+    RUN.tray = [{ cells: [{ x: 0, y: 0, k: a }, { x: 1, y: 0, k: b }] }, newPiece(), newPiece()];
+  } else {
+    let n = 0, guard = 0;
+    while (n < cfg.prefill && guard++ < 500) { const x = rnd(N), y = rnd(N); if (RUN.grid[y][x]) continue; RUN.grid[y][x] = pick(ings()); if (fullLines(RUN.grid).length) { RUN.grid[y][x] = null; continue; } n++; }
+    const filled = []; for (let i = 0; i < N * N; i++) if (RUN.grid[Math.floor(i / N)][i % N]) filled.push(i);
+    for (let i = 0; i < cfg.ice && filled.length; i++) RUN.ice[filled.splice(rnd(filled.length), 1)[0]] = 1;
+    RUN.tray = [newPiece(), newPiece(), newPiece()];
+  }
+}
+
+/* ---------------- 화면 ---------------- */
+function showScreen(s) { app.classList.remove('s-home', 's-level', 's-play'); app.classList.add('s-' + s); app.classList.toggle('endless', s === 'play' && RUN && RUN.mode === 'endless'); app.classList.toggle('noads', !!S.noAds); }
+function coinsUI() { document.querySelectorAll('.cv').forEach(e => { e.textContent = S.coins.toLocaleString(); }); }
+const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
+function staticTexts() {
+  const MC = [['#FF7A5C', '#C94A2E'], ['#FFCB4D', '#C98A06'], ['#5C8FEB', '#3460B8'], ['#FFFFFF', '#B9C6CC'], ['#A983E8', '#7650BC']];
+  let ci = 0; $('logoT').innerHTML = [...T('title')].map((ch, i) => { if (ch === ' ') return '<span class="sp"></span>'; const c = MC[ci++ % MC.length]; return '<span style="--c:' + c[0] + ';--d:' + c[1] + ';--r:' + ((i % 2 ? 1 : -1) * (3 + (i * 7) % 5)) + 'deg;--dl:' + (i * .07) + 's">' + ch + '</span>'; }).join('');
+  const tl = [...T('title')].filter(c => c !== ' ').length; $('logoT').style.setProperty('--fs', Math.min(64, Math.floor(300 / Math.max(tl, 3) * (L.LANG === 'en' ? 1.25 : 1))) + 'px');
+  $('logoS').textContent = T('sub'); $('hEndlessT').textContent = T('endless'); $('hBookT').textContent = T('book');
+  $('bannerT').innerHTML = T('bannerAd'); $('bannerRm').textContent = T('removeAds');
+  $('bookT').textContent = T('book'); $('bookNote').textContent = T('bookNote'); $('shopT').textContent = T('shop'); $('shopDemo').textContent = T('demo');
+  $('catT').textContent = T('catT'); $('catS').textContent = T('catS');
+}
+function fallingBlocks() {
+  // 냉장고 문에 붙은 재료 스티커 몇 장
+  const keys = Object.keys(ING), spots = [[11, 7, -12], [84, 8, 10], [14, 49, 8], [82, 45, -8]];
+  $('deco').innerHTML = spots.map(([x, y, r], i) => '<svg style="left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%) rotate(' + r + 'deg)" viewBox="-5 -5 74 74"><use href="#i-' + keys[(i * 5) % keys.length] + '"/></svg>').join('');
+}
+function claimPass() {
+  if (!S.pass || S.pass.left <= 0 || S.pass.last === today()) return;
+  S.pass.left--; S.pass.last = today(); S.coins += 200; save(); coinsUI(); setTimeout(() => toast(T('passGot')), 600);
+}
+/* 오늘의 요리: 날짜로 정해지고, 지금 냉장고 단계에서 나올 수 있는 요리 중에서 고름 */
+function todayDish() {
+  const st = STAGES[stageOfDay(S.day)].ing, pool = RECIPES.filter(r => r.need.length <= 3 && r.need.every(k => st.includes(k)));
+  const key = today(); let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return pool.length ? pool[h % pool.length] : RECIPES[0];
+}
+function renderToday() {
+  const r = todayDish();
+  $('hToday').onclick = () => openRecipe(r.id);
+  $('hTodayArt').innerHTML = window.dishSVG(r.art, 9); $('hTodayL').textContent = T('todayL'); $('hTodayN').textContent = r.n; $('hTodayS').textContent = T('todayS');
+  const el = $('hTodayN'); el.style.fontSize = ''; let fs = 19; while (fs > 13 && el.scrollWidth > el.clientWidth + 1) { fs--; el.style.fontSize = fs + 'px'; }
+}
+/* 출석 도장 7일 */
+const ATT = [50, 50, 100, 100, 150, 200, 500];
+function renderAtt() {
+  if (!S.att) S.att = { n: 0, last: '' };
+  const can = S.att.last !== today(); if (can && S.att.n >= 7) S.att.n = 0;
+  $('hAttT').textContent = T('attT'); $('hAttS').textContent = can ? T('attS') : T('attDone');
+  $('hStamps').innerHTML = ATT.map((c, i) => '<span class="' + (i < S.att.n ? 'on' : can && i === S.att.n ? 'now' : '') + '"' + (can && i === S.att.n ? ' id="attNow"' : '') + '>' + (i < S.att.n ? '✓' : can && i === S.att.n ? T('attNow') : c) + '<small>' + T('day7', { n: i + 1 }) + '</small></span>').join('');
+  const b = $('attNow'); if (b) b.onclick = () => { const c = ATT[S.att.n]; S.att.n++; S.att.last = today(); S.coins += c; save(); coinsUI(); SFX.coin(); PF.haptic([20, 30, 40]); toast(T('attGot', { n: c })); renderAtt(); };
+}
+function renderHome() {
+  claimPass();
+  coinsUI();
+  renderToday(); renderAtt(); $('hBestS').textContent = S.best ? 'BEST ' + S.best.toLocaleString() : '';
+  $('hPlayT').textContent = RUN && RUN.mode === 'day' ? T('contDay', { n: RUN.day }) : T('playDay', { n: S.day });
+  $('hBookN').textContent = Object.keys(S.made).length + '/' + RECIPES.length;
+  showScreen('home'); fitLogo();
+}
+function fitLogo() {
+  const el = $('logoT'); if (!el.clientWidth) return; let fs = 64; el.style.setProperty('--fs', fs + 'px');
+  while (fs > 26 && (el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > fs * 1.3)) { fs -= 2; el.style.setProperty('--fs', fs + 'px'); }
+}
+addEventListener('resize', () => { if (app.classList.contains('s-home')) fitLogo(); });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-shop]')) openShop();
+  if (e.target.closest('[data-home]')) renderHome();
+  const c = e.target.closest('[data-close]'); if (c) close(c.dataset.close);
+});
+$('hPlay').onclick = () => { if (RUN && RUN.mode === 'day') enterPlay(); else levelScreen(); };
+$('hEndless').onclick = () => {
+  if (RUN && RUN.mode === 'endless') { enterPlay(); return; }
+  const go = () => { newRun('endless'); save(); enterPlay(); };
+  if (RUN && RUN.mode === 'day') ask(T('endQ'), T('endD', { n: RUN.day }), T('endOk')).then(ok => { if (ok) go(); }); else go();
+};
+$('hBook').onclick = () => { renderBook(); open('bookM'); };
+$('backBtn').onclick = () => { save(); hideHand(); renderHome(); toast(T('saved')); };
+$('hMenu').onclick = openMenu; $('pMenu').onclick = openMenu;
+
+/* 시작 전 화면 (영상의 Adventure 레벨 화면처럼) */
+function levelScreen() {
+  const d = S.day, cfg = levelCfg(d), sel = { clean: false, regular: false };
+  const draw = () => {
+    const t = Math.max(1, cfg.target - (sel.regular ? 1 : 0));
+    $('lvTitle').textContent = T('day', { n: d }); $('lvSub').textContent = STAGES[cfg.stage].n;
+    // 미리보기 판: 미리 채워질 칸 모양
+    const preN = sel.clean ? 0 : cfg.prefill, iceN = sel.clean ? 0 : cfg.ice;
+    let seed = d * 9301; const rr = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const cellsP = Array(64).fill(''); const keys = STAGES[cfg.stage].ing;
+    for (let i = 0, put = 0; put < preN && i < 400; i++) { const j = Math.floor(rr() * 64); if (!cellsP[j]) { cellsP[j] = keys[Math.floor(rr() * keys.length)]; put++; } }
+    let ic = 0; const mini = cellsP.map(k => { if (k && ic < iceN && rr() < .5) { ic++; return '<i class="ice"></i>'; } return k ? '<i class="f" style="--t1:' + img(k) + '"></i>' : '<i></i>'; }).join('');
+    $('lvBoard').innerHTML = '<div class="mini">' + mini + '</div>';
+    $('lvGoal').innerHTML = '<span>' + T('goal', { n: t }) + '</span>' + (iceN ? '<span class="note2">' + T('iceNote') + '</span>' : '');
+    const pb = (k, n, d2, svg) => '<button class="pb' + (sel[k] ? ' on' : '') + '" type="button" data-k="' + k + '"><span class="q">' + (S.boost[k] > 0 ? T('have', { n: S.boost[k] }) : T('coinN', { n: SHOP.find(s => s.coin && s.grant[k]).coin })) + '</span>' + svg + '<b>' + n + '</b><span>' + d2 + '</span></button>';
+    $('lvBoosts').innerHTML = pb('clean', T('bClean'), T('bCleanD'), BICON.clean) +
+      pb('regular', T('bReg'), T('bRegD'), BICON.regular);
+    $('lvGo').textContent = T('start');
+    $('lvBoosts').querySelectorAll('.pb').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (!sel[k] && S.boost[k] <= 0) {
+        const it = SHOP.find(s => s.grant[k]);
+        if (S.coins < it.coin) { toast(T('noCoin')); SFX.bad(); return; }
+        ask(it.n, T('buyQ', { n: it.coin }), T('buyOk')).then(ok => { if (!ok) return; S.coins -= it.coin; S.boost[k] += it.grant[k]; coinsUI(); SFX.coin(); save(); sel[k] = true; draw(); });
+        return;
+      }
+      sel[k] = !sel[k]; SFX.pick(); draw();
+    });
+  };
+  $('lvGo').onclick = () => { ['clean', 'regular'].forEach(k => { if (sel[k]) S.boost[k]--; }); newRun('day', sel); save(); enterPlay(); };
+  draw(); showScreen('level');
+}
+
+/* ---------------- 플레이 렌더 ---------------- */
+const gridEl = $('grid'), cells = [];
+for (let i = 0; i < N * N; i++) { const c = document.createElement('div'); c.className = 'cell'; gridEl.appendChild(c); cells.push(c); }
+function enterPlay() { showScreen('play'); renderPlay(); if (!RUN.tray.some(p => p && anyFit(p))) setTimeout(stuck, 600); }
+function renderTop() {
+  coinsUI();
+  if (RUN.mode === 'day') {
+    $('pDay').textContent = T('day', { n: RUN.day }); $('pTxt').textContent = RUN.served + ' / ' + RUN.target;
+    $('pFill').style.width = Math.min(100, RUN.served / RUN.target * 100) + '%';
+  } else { $('scoreV').textContent = RUN.score.toLocaleString(); $('bestV').textContent = Math.max(S.best, RUN.score).toLocaleString(); }
+}
+function renderGrid(newIdx) {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, c = cells[i], k = RUN.grid[y][x];
+    c.className = 'cell' + (k ? ' f' : '') + (RUN.ice[i] ? ' ice' : '') + (newIdx && newIdx.has(i) ? ' in' : '');
+    if (k) { const t = tintV(k); c.style.setProperty('--t1', t[0]); c.style.setProperty('--t2', t[1]); c.style.setProperty('--t3', t[2]); }
+    const want = k || ''; if (c.dataset.k !== want) { c.innerHTML = k ? icon(k) : ''; c.dataset.k = want; }
+  }
+}
+const needHTML = r => r.need.map(k => '<span style="--t1:' + img(k) + '" title="' + ING[k].n + '">' + icon(k) + '</span>').join('');
+function renderOrders() {
+  $('orders').innerHTML = RUN.orders.map((o, i) => { const r = R(o.id);
+    return '<div class="order" id="ord' + i + '">' + window.dishSVG(r.art, i + 3, 'art') + '<div class="t"><span class="who">' + T('order', { w: o.who }) + '</span><span class="dish">' + r.n + '</span><span class="need">' + needHTML(r) + '</span></div></div>'; }).join('')
+    + (RUN.orders.length < 2 ? '<div class="order empty">' + (RUN.mode === 'day' ? T('lastGuest') : '') + '</div>' : '');
+  requestAnimationFrame(fitDishes);
+}
+/* 긴 요리 이름: 글자를 조금씩 줄이고, 그래도 길면 두 줄로 */
+function fitDishes() {
+  document.querySelectorAll('#orders .dish').forEach(el => {
+    el.classList.remove('two'); let fs = 16; el.style.fontSize = fs + 'px';
+    while (fs > 11 && el.scrollWidth > el.clientWidth + 1) { fs--; el.style.fontSize = fs + 'px'; }
+    if (el.scrollWidth > el.clientWidth + 1) { el.classList.add('two'); el.style.fontSize = '12px'; }
+  });
+}
+const dims = p => [Math.max(...p.cells.map(c => c.x)) + 1, Math.max(...p.cells.map(c => c.y)) + 1];
+function pieceHTML(p, size, gap) {
+  const [w, h] = dims(p); let s = '<div class="piece" style="grid-template-columns:repeat(' + w + ',' + size + 'px);gap:' + gap + 'px">';
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = p.cells.find(q => q.x === x && q.y === y);
+    s += c ? '<div class="pc" style="width:' + size + 'px;height:' + size + 'px;--t1:' + img(c.k) + '">' + icon(c.k) + '</div>' : '<div style="width:' + size + 'px;height:' + size + 'px"></div>'; }
+  return s + '</div>';
+}
+function renderTray() {
+  const tr = $('tray').getBoundingClientRect(), slotW = (tr.width - 12) / 3, slotH = tr.height || 110, m = metrics();
+  const cell = m.size || 40;
+  $('tray').innerHTML = RUN.tray.map((p, i) => { if (!p) return '<div class="slot used"></div>';
+    const [w, h] = dims(p);
+    const sz = Math.max(14, Math.floor(Math.min(cell * .72, (slotW * .86) / Math.max(w, 3) - 2, (slotH * .84) / Math.max(h, 3) - 2)));
+    return '<div class="slot' + (anyFit(p) ? '' : ' nofit') + '" data-i="' + i + '">' + pieceHTML(p, sz, 2) + '</div>'; }).join('');
+  document.querySelectorAll('.slot[data-i]').forEach(el => el.addEventListener('pointerdown', e => startDrag(+el.dataset.i, e, el)));
+}
+function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(renderTray); if (RUN.tut && RUN.placed === 0) { setTimeout(showHand, 450); } }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); }
+
+/* 튜토리얼 손가락 */
+function showHand() {
+  const slot = document.querySelector('.slot[data-i="0"]'); if (!slot || !RUN || !RUN.tut || RUN.placed) return;
+  const pc = slot.querySelector('.piece') || slot, a = pc.getBoundingClientRect(), c1 = cells[62].getBoundingClientRect(), c2 = cells[63].getBoundingClientRect(), hd = $('hand');
+  hd.style.setProperty('--x0', (a.left + a.width / 2 - 24) + 'px'); hd.style.setProperty('--y0', (a.top + a.height / 2 - 7) + 'px');
+  hd.style.setProperty('--x1', ((c1.left + c2.right) / 2 - 24) + 'px'); hd.style.setProperty('--y1', (c1.top + c1.height / 2 - 7) + 'px');
+  cells[62].classList.add('tgt'); cells[63].classList.add('tgt'); hd.classList.add('on');
+}
+function hideHand() { $('hand').classList.remove('on'); cells.forEach(c => c.classList.remove('tgt')); }
+window.addEventListener('resize', () => { if (RUN && app.classList.contains('s-play')) { renderTray(); fitDishes(); } if ($('hand').classList.contains('on')) showHand(); });
+
+/* ---------------- 게임 로직 ---------------- */
+function fits(p, bx, by, g) { g = g || RUN.grid; return p.cells.every(c => { const x = bx + c.x, y = by + c.y; return x >= 0 && y >= 0 && x < N && y < N && !g[y][x]; }); }
+function anyFit(p) { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (fits(p, x, y)) return true; return false; }
+function fullLines(g) { const L2 = []; for (let y = 0; y < N; y++) if (g[y].every(Boolean)) L2.push({ t: 'r', i: y }); for (let x = 0; x < N; x++) if (g.every(r => r[x])) L2.push({ t: 'c', i: x }); return L2; }
+const lineCells = l => Array.from({ length: N }, (_, j) => (l.t === 'r' ? [j, l.i] : [l.i, j]));
+function dishFor(set) {
+  let best = null;
+  RECIPES.forEach(r => { if (!r.need.every(k => set.has(k))) return;
+    const sc = (RUN.orders.some(o => o.id === r.id) ? 1000 : 0) + (S.made[r.id] ? 0 : 100) + r.need.length * 10;
+    if (!best || sc > best.sc) best = { r, sc }; });
+  return best && best.r;
+}
+let busy = false;
+function place(i, bx, by) {
+  const p = RUN.tray[i], placed = new Set();
+  p.cells.forEach(c => { RUN.grid[by + c.y][bx + c.x] = c.k; placed.add((by + c.y) * N + bx + c.x); });
+  RUN.tray[i] = null; RUN.placed++; RUN.score += p.cells.length; hideHand();
+  renderGrid(placed); SFX.place(); PF.haptic(10);
+  const lines = fullLines(RUN.grid);
+  if (!lines.length) { if (RUN.streak) { RUN.life = (RUN.life || 0) - 1; if (RUN.life <= 0) RUN.streak = 0; } renderCombo(); renderTop(); after(); return; }
+  busy = true; RUN.streak++; RUN.life = COMBO_LIFE; renderCombo(true);
+  const origin = (() => { let sx = 0, sy = 0; placed.forEach(idx => { sx += idx % N; sy += Math.floor(idx / N); }); return [sx / placed.size, sy / placed.size]; })();
+  const results = lines.map(l => dishFor(new Set(lineCells(l).map(([x, y]) => RUN.grid[y][x]))));
+  const centers = lines.map(lineCenter);
+  const clear = new Map(); lines.forEach(l => lineCells(l).forEach(([x, y]) => clear.set(y * N + x, RUN.grid[y][x])));
+  const willEmpty = (() => { const g = RUN.grid.map(r => r.slice()); clear.forEach((k, idx) => { if (!RUN.ice[idx]) g[Math.floor(idx / N)][idx % N] = null; }); return g.every(r => r.every(v => !v)); })();
+  juiceClear(lines, clear, origin, centers);
+  setTimeout(() => {
+    clear.forEach((k, idx) => { if (RUN.ice[idx]) delete RUN.ice[idx]; else RUN.grid[Math.floor(idx / N)][idx % N] = null; });
+    renderGrid();
+    const evs = [], mult = lines.length, bonus = Math.max(1, RUN.streak);
+    const pts = Math.round(10 * mult * mult * (1 + (bonus - 1) * .5)) + (willEmpty ? 300 : 0); RUN.score += pts;
+    scoreFly(centers[0], pts);
+    results.forEach((r, li) => {
+      if (!r) { S.coins += 2 * mult; evs.push({ none: 1, center: centers[li], c: 2 * mult }); return; }
+      const isNew = !S.made[r.id]; S.made[r.id] = (S.made[r.id] || 0) + 1;
+      let c = r.need.length * 3;
+      const oi = RUN.orders.findIndex(o => o.id === r.id), tgtEl = oi >= 0 ? $('ord' + oi) : (app.classList.contains('noads') ? $('pMenu') : $('pMenu'));
+      const tr = tgtEl.getBoundingClientRect();
+      if (oi >= 0) {
+        c += 8; RUN.served++; RUN.score += 50 * mult;
+        const remain = RUN.mode === 'day' ? RUN.target - RUN.served - (RUN.orders.length - 1) : 1;
+        if (remain > 0) { const other = RUN.orders[1 - oi]; RUN.orders[oi] = newOrder([other ? other.id : '', r.id]); } else RUN.orders.splice(oi, 1);
+      }
+      if (r.id === todayDish().id) { c *= 2; praise(T('today2x'), '#FFB627', .45); }
+      c *= mult; S.coins += c;
+      evs.push({ r, isNew, order: oi >= 0, oi, c, center: centers[li], tx: oi >= 0 ? tr.left + 30 : tr.left + tr.width / 2, ty: tr.top + tr.height / 2 });
+    });
+    if (willEmpty) praise(T('allClear'), '#2DBE5E', .2);
+    const win = RUN.mode === 'day' && RUN.served >= RUN.target;
+    busy = false; save();
+    playDishes(evs, () => { if (win) endLevel(true); });
+    if (!win) after();
+  }, 330);
+}
+const COMBO_LIFE = 3;
+function renderCombo(hot) {
+  const st = RUN.streak || 0, b = $('comboBar');
+  b.classList.toggle('on', st >= 2);
+  if (st >= 2) {
+    $('comboL').textContent = T('comboL'); $('comboN').textContent = 'x' + st;
+    $('comboG').innerHTML = Array.from({ length: COMBO_LIFE }, (_, i) => '<i class="' + (i < (RUN.life || 0) ? '' : 'off') + '"></i>').join('');
+    if (hot) { b.classList.remove('hot'); void b.offsetWidth; b.classList.add('hot'); }
+  }
+}
+function after() {
+  if (RUN.tray.every(p => !p)) RUN.tray = [newPiece(), newPiece(), newPiece()];
+  renderTray(); renderTop(); save();
+  if (!RUN.tray.some(p => p && anyFit(p))) setTimeout(() => { if (!popBusy) stuck(); else popQ.push({ fn: stuck }); }, 700);
+}
+
+/* ---------------- 손맛: 터질 때 연출 ---------------- */
+const PRAISE_C = ['#3FAE98', '#5C8FEB', '#A983E8', '#FF7A5C'];
+const COMBO_C = ['#FF9F43', '#FF7A5C', '#F0567A', '#C04FD8', '#7A5CFF'];
+function juiceClear(lines, clear, origin, centers) {
+  const n = lines.length, st = RUN.streak;
+  // 1) 하얀 번쩍임
+  clear.forEach((k, idx) => cells[idx].classList.add('flash'));
+  // 2) 빛줄기
+  lines.forEach(l => {
+    const a = cells[l.t === 'r' ? l.i * N : l.i].getBoundingClientRect(), b = cells[l.t === 'r' ? l.i * N + N - 1 : (N - 1) * N + l.i].getBoundingClientRect();
+    const d = document.createElement('div'); d.className = 'beam'; d.style.setProperty('--dir', l.t === 'r' ? '90deg' : '180deg');
+    d.style.cssText += ';left:' + (a.left - 6) + 'px;top:' + (a.top - 6) + 'px;width:' + (b.right - a.left + 12) + 'px;height:' + (b.bottom - a.top + 12) + 'px';
+    document.body.appendChild(d);
+    d.animate(l.t === 'r' ? [{ transform: 'scaleX(.1)', opacity: 1 }, { transform: 'scaleX(1.05)', opacity: 1, offset: .35 }, { transform: 'scaleX(1) scaleY(.2)', opacity: 0 }] : [{ transform: 'scaleY(.1)', opacity: 1 }, { transform: 'scaleY(1.05)', opacity: 1, offset: .35 }, { transform: 'scaleY(1) scaleX(.2)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => d.remove();
+  });
+  // 3) 놓은 곳에서부터 물결처럼 블록이 하나씩 튀어 오르며 사라짐 + 중력 파편
+  clear.forEach((k, idx) => {
+    if (RUN.ice[idx]) { cells[idx].animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 300 }); return; }
+    const x = idx % N, y = Math.floor(idx / N), dist = Math.hypot(x - origin[0], y - origin[1]), delay = dist * 28;
+    const el = cells[idx];
+    const an = el.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.22) rotate(' + (rnd(2) ? 8 : -8) + 'deg)', opacity: 1, offset: .35 }, { transform: 'scale(0) rotate(' + (rnd(2) ? 40 : -40) + 'deg)', opacity: 0 }], { duration: 300, delay, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    an.onfinish = () => an.cancel();
+    setTimeout(() => shards(el, ING[k].bg, n), delay + 90);
+  });
+  // 4) 판 흔들림
+  const amp = Math.min(3 + n * 2 + st, 12);
+  $('fridge').animate([{ transform: 'translate(0,0)' }, { transform: 'translate(' + amp + 'px,' + (-amp / 2) + 'px)' }, { transform: 'translate(' + (-amp) + 'px,' + (amp / 2) + 'px)' }, { transform: 'translate(' + (amp / 2) + 'px,0)' }, { transform: 'translate(0,0)' }], { duration: 260, easing: 'ease-out' });
+  // 5) 칭찬 문구 / 콤보
+  if (n >= 2) praise(T('praise')[Math.min(n - 2, 3)], PRAISE_C[Math.min(n - 2, 3)], 0);
+  else if (st >= 2) praise(T('combo', { n: st }), COMBO_C[Math.min(st - 2, COMBO_C.length - 1)], 0);
+  if (n >= 2 && st >= 2) setTimeout(() => praise(T('combo', { n: st }), COMBO_C[Math.min(st - 2, COMBO_C.length - 1)], 0), 420);
+  SFX.clear(n, st); PF.clearHaptic(n, st);
+}
+function shards(el, color, n) {
+  const r = el.getBoundingClientRect(), fx = $('fx'), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const cnt = 4 + Math.min(n, 3);
+  for (let j = 0; j < cnt; j++) {
+    const s = document.createElement('i'), sz = 5 + rnd(7); s.className = 'shard';
+    s.style.cssText = 'left:' + (cx - sz / 2) + 'px;top:' + (cy - sz / 2) + 'px;width:' + sz + 'px;height:' + sz + 'px;background:' + color + ';box-shadow:inset 0 -2px 0 rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.5)';
+    fx.appendChild(s);
+    const vx = (Math.random() - .5) * 220, vy = -120 - Math.random() * 200, g = 900, T2 = .7, rot = (Math.random() - .5) * 720;
+    const kf = []; for (let t = 0; t <= 1.0001; t += .2) { const tt = t * T2; kf.push({ transform: 'translate(' + (vx * tt) + 'px,' + (vy * tt + .5 * g * tt * tt) + 'px) rotate(' + (rot * t) + 'deg) scale(' + (1 - t * .5) + ')', opacity: t > .75 ? (1 - t) * 4 : 1 }); }
+    s.animate(kf, { duration: T2 * 1000, easing: 'linear' }).onfinish = () => s.remove();
+  }
+  if (Math.random() < .35) { const ring = document.createElement('i'); ring.className = 'ring'; ring.style.cssText = 'left:' + (cx - 10) + 'px;top:' + (cy - 10) + 'px;width:20px;height:20px'; fx.appendChild(ring);
+    ring.animate([{ transform: 'scale(.3)', opacity: .9 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 420, easing: 'ease-out' }).onfinish = () => ring.remove(); }
+}
+function praise(text, color, delay) {
+  setTimeout(() => {
+    const fr = $('fridge').getBoundingClientRect(), d = document.createElement('div'); d.className = 'praise'; d.textContent = text; d.style.setProperty('--c', color); d.style.fontSize = Math.min(46, Math.floor(Math.min(innerWidth, 480) * .86 / Math.max(4, [...text].length) * (L.LANG === 'en' ? 1.7 : 1))) + 'px';
+    d.style.top = (fr.top + fr.height * .38) + 'px'; document.body.appendChild(d);
+    d.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(-8deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.25) rotate(3deg)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1, offset: .45 }, { transform: 'translate(-50%,-90%) scale(1)', opacity: 0 }], { duration: 1100, easing: 'cubic-bezier(.3,1.2,.5,1)' }).onfinish = () => d.remove();
+  }, (delay || 0) * 1000);
+}
+function scoreFly(c, pts) {
+  const d = document.createElement('div'); d.className = 'ptsfly'; d.textContent = '+' + pts; d.style.left = c.x + 'px'; d.style.top = c.y + 'px'; document.body.appendChild(d);
+  d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.2)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-160%) scale(1)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => d.remove();
+  const b = RUN.mode === 'day' ? $('pFill').parentNode : $('scoreV'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
+}
+
+/* 완성 요리 연출: 줄 자리에서 요리가 '퐁' → 주문 카드로 날아감 */
+function lineCenter(l) { const cs = lineCells(l), a = cells[cs[0][1] * N + cs[0][0]].getBoundingClientRect(), b = cells[cs[N - 1][1] * N + cs[N - 1][0]].getBoundingClientRect(); return { x: (a.left + b.right) / 2, y: (a.top + b.bottom) / 2 }; }
+function floatAt(x, y, text, cls) { const d = document.createElement('div'); d.className = 'float ' + (cls || ''); d.textContent = text; d.style.left = x + 'px'; d.style.top = y + 'px'; $('fx').appendChild(d); setTimeout(() => d.remove(), 1000); }
+function recipeBanner(r) {
+  const d = document.createElement('div'); d.className = 'rbanner'; d.innerHTML = window.dishSVG(r.art, 4) + '<span><small>' + T('newRecipe') + '</small><b>' + r.n + '</b></span>';
+  const fr = $('fridge').getBoundingClientRect(); d.style.top = Math.max(8, fr.top + 12) + 'px'; document.body.appendChild(d); setTimeout(() => d.remove(), 2300);
+}
+let flying = 0, popQ = [], popBusy = false;
+function nextPop() { const p = popQ.shift(); if (!p) { popBusy = false; return; } if (p.fn) { p.fn(); nextPop(); } }
+function playDishes(evs, done) {
+  if (!evs.length) { done && done(); return; }
+  flying++; popBusy = true; let left = evs.length;
+  const fin = () => { if (--left === 0) setTimeout(() => { flying--; if (!flying) { popBusy = false; nextPop(); } done && done(); }, 220); };
+  evs.forEach((ev, i) => setTimeout(() => {
+    if (ev.none) { floatAt(ev.center.x, ev.center.y + 22, '+' + ev.c, 'c'); SFX.coin(); coinsUI(); fin(); return; }
+    const el = document.createElement('div'); el.className = 'fdish' + (ev.order ? ' ord' : '');
+    el.innerHTML = '<i class="halo"></i>' + window.dishSVG(ev.r.art, 3) + '<b>' + ev.r.n + '</b>';
+    el.style.left = ev.center.x + 'px'; el.style.top = ev.center.y + 'px'; document.body.appendChild(el);
+    SFX.dish(); if (ev.isNew) recipeBanner(ev.r);
+    const dx = ev.tx - ev.center.x, dy = ev.ty - ev.center.y, TT = 'translate(-50%,-50%) ';
+    el.animate([{ transform: TT + 'scale(.2)', opacity: 0 }, { transform: TT + 'scale(1.15)', opacity: 1, offset: .22 }, { transform: TT + 'scale(1)', opacity: 1, offset: .42 },
+      { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.36)', opacity: 1, offset: .9 }, { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(.25)', opacity: 0 }],
+      { duration: 1100, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).onfinish = () => {
+      el.remove(); SFX.coin(); coinsUI(); renderTop();
+      if (ev.order) { renderOrders(); const card = $('ord' + ev.oi); if (card) card.classList.add('done'); floatAt(ev.tx, ev.ty - 10, T('guestPlus'), 'o'); PF.haptic(15); }
+      else floatAt(ev.tx, ev.ty + 16, '+' + ev.c, 'c');
+      fin();
+    };
+  }, 260 + i * 220));
+}
+
+/* ---------------- 막혔을 때 / 이어하기 / 끝 ---------------- */
+function stuck() {
+  if (!RUN || RUN.tray.some(p => p && anyFit(p))) return;
+  SFX.lose(); PF.haptic([60, 40, 60]);
+  const day = RUN.mode === 'day', canAd = RUN.continued < 1;
+  $('resBody').innerHTML = '<span class="note" style="font-weight:900;color:#FF4D5E;font-size:13px">' + (day ? T('fullDay') : T('gameOver')) + '</span><h2>' + T('full') + '</h2>' +
+    '<div class="goal">' + (day ? T('gotGuests', { a: RUN.served, b: RUN.target, c: RUN.target - RUN.served }) : T('pts', { a: RUN.score.toLocaleString(), b: S.best.toLocaleString() })) + '</div>' +
+    '<p class="note">' + T('catHelp') + '</p>' + (canAd ? '<button class="cta gold" type="button" id="cAd" style="width:100%">' + T('adCont') + '</button>' : '') +
+    '<button class="cta" type="button" id="cCoin" style="width:100%">' + T('coinCont', { n: CONTINUE_COST }) + '</button><button class="cta alt" type="button" id="cGive" style="width:100%">' + (day ? T('giveUp') : T('quit')) + '</button>';
+  open('resM');
+  if (canAd) $('cAd').onclick = () => { close('resM'); PF.showRewarded().then(ok => (ok ? doContinue() : stuck())); };
+  $('cCoin').onclick = () => { if (S.coins < CONTINUE_COST) { toast(T('noCoin')); SFX.bad(); return; } S.coins -= CONTINUE_COST; close('resM'); doContinue(); };
+  $('cGive').onclick = () => { close('resM'); endLevel(false); };
+}
+function doContinue() { RUN.continued++; yasik(() => { RUN.tray = [newPiece(), { cells: [{ x: 0, y: 0, k: pick(ings()) }] }, newPiece()]; renderTray(); save(); }); }
+function yasik(cb) {
+  $('cat').classList.add('on'); SFX.cat(); PF.haptic([30, 60, 30, 60, 30]);
+  const filled = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (RUN.grid[y][x]) filled.push(y * N + x);
+  const eat = new Set(), cx = rnd(N - 3), cy = rnd(N - 3);
+  for (let y = cy; y < cy + 4; y++) for (let x = cx; x < cx + 4; x++) if (RUN.grid[y][x]) eat.add(y * N + x);
+  while (eat.size < Math.min(22, filled.length)) eat.add(pick(filled));
+  setTimeout(() => eat.forEach(i => { const a = cells[i].animate([{ transform: 'rotate(0)' }, { transform: 'rotate(14deg) scale(.8)', offset: .5 }, { transform: 'scale(0)', opacity: 0 }], { duration: 450, fill: 'forwards' }); a.onfinish = () => a.cancel(); }), 800);
+  setTimeout(() => { eat.forEach(i => { RUN.grid[Math.floor(i / N)][i % N] = null; delete RUN.ice[i]; }); $('cat').classList.remove('on'); renderGrid(); cb && cb(); }, 1800);
+}
+const calcStars = () => (RUN.continued ? 1 : RUN.placed / RUN.target <= 7 ? 3 : RUN.placed / RUN.target <= 10 ? 2 : 1);
+function endLevel(win) {
+  hideHand();
+  const day = RUN.mode === 'day';
+  if (day && win) {
+    const st = calcStars(), d = RUN.day, first = !S.stars[d], reward = 20 + d * 4 + st * 10;
+    S.stars[d] = Math.max(S.stars[d] || 0, st); S.coins += reward; S.clears++;
+    const nextDay = d + 1, stageUp = stageOfDay(nextDay) > stageOfDay(d) && first;
+    if (S.day === d) S.day = nextDay;
+    SFX.win(); PF.haptic([30, 30, 30, 30, 80]);
+    RUN = null; save();
+    $('resBody').innerHTML = '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('day', { n: d }) + '</span><h2 style="font-size:30px">' + T('success') + '</h2><div class="bigstars">' + [1, 2, 3].map(i => STAR(i <= st)).join('') + '</div>' +
+      '<div class="reward"><svg><use href="#i-coin"/></svg>+' + reward + '</div><p class="note">' + (st === 3 ? T('starTip3') : st === 1 ? T('starTipC') : T('starTip')) + '</p>' +
+      '<div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rNext">' + T('next', { n: nextDay }) + '</button></div>' +
+      (!S.noAds ? '<button class="cta gold" type="button" id="rDouble" style="width:100%">' + T('double') + '</button>' : '');
+    open('resM');
+    const go = next => {
+      close('resM');
+      const cont = () => { if (stageUp) stageUpModal(stageOfDay(nextDay), () => (next ? levelScreen() : renderHome())); else next ? levelScreen() : renderHome(); };
+      if (!S.noAds && S.clears % 2 === 0) PF.showInterstitial().then(cont); else cont();
+    };
+    $('rHome').onclick = () => { renderHome(); go(false); }; $('rNext').onclick = () => go(true);
+    const dbl = $('rDouble'); if (dbl) dbl.onclick = () => PF.showRewarded().then(ok => { if (ok) { S.coins += reward; save(); coinsUI(); toast(T('moreCoin', { n: reward })); dbl.remove(); } });
+  } else if (day) {
+    const d = RUN.day; RUN = null; save();
+    $('resBody').innerHTML = '<h2>' + T('dayOver') + '</h2><p class="note">' + T('retryNote') + '</p><div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rRetry">' + T('retryDay', { n: d }) + '</button></div>';
+    open('resM'); $('rHome').onclick = () => { close('resM'); renderHome(); }; $('rRetry').onclick = () => { close('resM'); levelScreen(); };
+  } else {
+    const sc = RUN.score, nb = sc > S.best; if (nb) S.best = sc; const reward = Math.floor(sc / 20); S.coins += reward; RUN = null; save(); SFX[nb ? 'win' : 'lose']();
+    $('resBody').innerHTML = '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('endless') + '</span><h2>' + (nb ? T('newBest') : T('gameOver')) + '</h2><div class="goal">' + T('pts', { a: sc.toLocaleString(), b: S.best.toLocaleString() }) + '</div>' +
+      '<div class="reward"><svg><use href="#i-coin"/></svg>+' + reward + '</div><div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rRetry">' + T('retry') + '</button></div>';
+    open('resM'); $('rHome').onclick = () => { close('resM'); renderHome(); }; $('rRetry').onclick = () => { close('resM'); newRun('endless'); save(); enterPlay(); };
+  }
+}
+
+/* ---------------- 드래그 ---------------- */
+const ghost = $('ghost'); let D = null;
+function metrics() { const a = cells[0].getBoundingClientRect(), b = cells[N - 1].getBoundingClientRect(); return { r: { left: a.left, top: a.top }, step: (b.left - a.left) / (N - 1), size: a.width }; }
+function startDrag(i, e, el) {
+  const p = RUN && RUN.tray[i]; if (!p || D || busy) return; e.preventDefault();
+  const m = metrics(), [w, h] = dims(p);
+  ghost.innerHTML = pieceHTML(p, m.size, m.step - m.size); ghost.style.display = 'block'; el.classList.add('dragging');
+  D = { i, p, w, h, m, el, pos: null }; SFX.pick(); hideHand(); PF.haptic(5); move(e);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+}
+function clearPreview() { cells.forEach(c => c.classList.remove('pv', 'ln')); }
+function move(e) {
+  if (!D) return; const m = D.m;
+  const gx = e.clientX - D.w * m.step / 2, gy = e.clientY - D.h * m.step - 48;
+  ghost.style.transform = 'translate(' + gx + 'px,' + gy + 'px)';
+  const fx = (gx - m.r.left) / m.step, fy = (gy - m.r.top) / m.step;
+  let bx = Math.round(fx), by = Math.round(fy);
+  const key = bx + ',' + by; if (D.key === key) return; D.key = key;
+  clearPreview(); D.pos = null;
+  if (fx > -1.6 && fx < N - D.w + 1.6 && fy > -1.6 && fy < N - D.h + 1.6) { bx = Math.max(0, Math.min(N - D.w, bx)); by = Math.max(0, Math.min(N - D.h, by)); } else return;
+  if (!fits(D.p, bx, by)) { let best = null; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = bx + dx, y = by + dy; if (!fits(D.p, x, y)) continue; const d = (x - fx) ** 2 + (y - fy) ** 2; if (!best || d < best.d) best = { x, y, d }; } if (best) { bx = best.x; by = best.y; } }
+  if (fits(D.p, bx, by)) {
+    D.pos = [bx, by]; const g = RUN.grid.map(r => r.slice());
+    D.p.cells.forEach(c => { cells[(by + c.y) * N + bx + c.x].classList.add('pv'); g[by + c.y][bx + c.x] = c.k; });
+    fullLines(g).forEach(l => lineCells(l).forEach(([x, y]) => cells[y * N + x].classList.add('ln')));
+  }
+}
+function end() {
+  if (!D) return;
+  window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+  clearPreview(); ghost.style.display = 'none'; D.el.classList.remove('dragging');
+  const d = D; D = null;
+  if (d.pos) place(d.i, d.pos[0], d.pos[1]); else { if (d.key) SFX.bad(); if (RUN.tut && !RUN.placed) setTimeout(showHand, 300); }
+}
+
+/* ---------------- 모달 ---------------- */
+function open(id) { $(id).classList.add('on'); }
+function close(id) { $(id).classList.remove('on'); }
+const X = id => '<button class="x" type="button" data-close="' + id + '" aria-label="close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button>';
+function ask(title, msg, okLabel) {
+  return new Promise(res => {
+    $('askBody').innerHTML = '<h2 style="text-align:center">' + title + '</h2><p class="note" style="font-size:14px">' + msg + '</p><div class="rrow"><button class="cta alt" type="button" id="askNo">' + T('cancel') + '</button><button class="cta" type="button" id="askOk">' + (okLabel || T('confirm')) + '</button></div>';
+    open('askM'); $('askNo').onclick = () => { close('askM'); res(false); }; $('askOk').onclick = () => { close('askM'); res(true); };
+  });
+}
+
+/* 레시피북 */
+let bookTab = -1;
+function stageOf(r) { for (let i = 0; i < STAGES.length; i++) if (r.need.every(k => STAGES[i].ing.includes(k))) return i; return 0; }
+function renderBook() {
+  $('bookTabs').innerHTML = [T('all')].concat(STAGES.map(s => s.n)).map((t, i) => '<button class="tab' + (bookTab === i - 1 ? ' on' : '') + '" type="button" data-t="' + (i - 1) + '">' + t + '</button>').join('');
+  $('bookTabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { bookTab = +b.dataset.t; renderBook(); });
+  $('bookGrid').innerHTML = RECIPES.filter(r => bookTab < 0 || stageOf(r) === bookTab).map((r, i) => { const made = S.made[r.id];
+    return '<button class="card' + (made ? '' : ' lock') + '" type="button" data-id="' + r.id + '">' + window.dishSVG(r.art, i + 1, 'art') + '<span class="nm">' + (made || S.allBook ? r.n : '???') + '</span><span class="cnt">' + (made ? T('madeN', { n: made }) : STAGES[stageOf(r)].n) + '</span>' + (S.cooked[r.id] ? '<span class="ck">' + T('cookedBadge') + '</span>' : '') + '</button>'; }).join('');
+  $('bookGrid').querySelectorAll('.card').forEach(c => c.onclick = () => openRecipe(c.dataset.id));
+}
+const fmt = s => { const m = Math.floor(s / 60), r = s % 60; return L.LANG === 'en' ? (m ? m + ' min' : '') + (r ? ' ' + r + ' s' : '') : L.LANG === 'ja' ? (m ? m + '分' : '') + (r ? r + '秒' : '') : (m ? m + '분' : '') + (r ? ' ' + r + '초' : ''); };
+function openRecipe(id) {
+  const r = R(id), x = r.real, can = S.made[id] || S.allBook || S.preview[id] || id === todayDish().id;
+  let h = '<div class="shead"><h2>' + (can ? r.n : '???') + '</h2>' + X('recM') + '</div><div class="hero">' + window.dishSVG(r.art, 5) + '</div>';
+  h += '<div class="meta"><span>' + x.serv + '</span><span>' + x.time + '</span><span>' + T('lv', { n: x.lv }) + '</span>' + (S.cooked[id] ? '<span style="background:#2DBE5E;color:#fff">' + T('cookedMeta') + '</span>' : '') + '</div>';
+  h += '<div class="sec"><h3>' + T('gameIng') + '</h3><div class="gneed">' + r.need.map(k => '<span><i style="--t1:' + img(k) + '">' + icon(k) + '</i><b>' + ING[k].n + '</b></span>').join('') + '</div></div>';
+  if (!can) h += '<div class="locked"><b>' + T('locked') + '</b><span>' + T('lockedS') + '</span><button class="cta gold" type="button" id="pvAd" style="width:100%">' + T('adPeek') + '</button><button class="cta alt" type="button" id="pvBuy" style="width:100%">' + T('bookAll', { p: window.PRICE(9900) }) + '</button></div>';
+  else {
+    const list = a => a.map(q => '<label><input type="checkbox"><span>' + q[0] + '</span><span class="amt">' + q[1] + '</span></label>').join('');
+    h += '<div class="sec"><h3>' + T('ing') + '</h3><div class="ilist">' + list(x.ing) + '</div></div>';
+    if (x.sauce.length) h += '<div class="sec"><h3>' + T('sauce') + '</h3><div class="ilist">' + list(x.sauce) + '</div></div>';
+    h += '<div class="sec"><h3>' + T('how') + '</h3><div class="steps">' + x.steps.map((s, i) => '<div class="step"><span class="no">' + (i + 1) + '</span><div>' + s.t + (s.sec ? '<br><span class="tm">' + T('timer', { t: fmt(s.sec) }) + '</span>' : '') + '</div></div>').join('') + '</div></div>';
+    h += '<div class="tipbox"><b>' + T('tip') + '</b><br>' + x.tip + '</div><button class="cta" type="button" id="goCook">' + T('toCook') + '</button>';
+  }
+  $('recBody').innerHTML = h; $('recBody').scrollTop = 0; open('recM');
+  if (!can) { $('pvAd').onclick = () => PF.showRewarded().then(ok => { if (ok) { S.preview[id] = 1; save(); openRecipe(id); } }); $('pvBuy').onclick = () => buy(SHOP.find(s => s.id === 'chef'), () => openRecipe(id)); }
+  else $('goCook').onclick = () => startCook(id);
+}
+
+/* 요리 모드 */
+let CK = null;
+function startCook(id) { CK = { id, i: -1, left: 0, run: false, iv: null, end: false }; close('recM'); open('cook'); PF.keepAwake(true); renderCook(); }
+function stopTimer() { if (CK && CK.iv) { clearInterval(CK.iv); CK.iv = null; PF.cancelTimer(); } stopRing(); }
+/* 타이머 끝: 손을 댈 때까지 2초마다 알람(최대 1분) */
+let RING = null;
+function startRing() { stopRing(); let n = 0; const f = () => { SFX.alarm(); PF.haptic([200, 100, 200, 100, 200]); if (++n >= 30) stopRing(); }; f(); RING = setInterval(f, 2000); }
+function stopRing() { if (RING) { clearInterval(RING); RING = null; } }
+function renderCook() {
+  const r = R(CK.id), x = r.real, n = x.steps.length, mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  let h = '<div class="shead"><span style="font-size:17px;font-weight:900;color:#8EE3CF">' + r.n + ' · ' + T('cookMode') + '</span><button class="x" type="button" id="ckX" aria-label="close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>';
+  h += '<div class="cprog">' + Array.from({ length: n + 1 }, (_, i) => '<i class="' + (i <= CK.i + 1 ? 'on' : '') + '"></i>').join('') + '</div>';
+  if (CK.i < 0) h += '<div class="cbody" style="justify-content:flex-start;text-align:left;overflow:auto"><div class="cno" style="text-align:center">' + T('prepare') + '</div><div class="ilist">' + x.ing.concat(x.sauce).map(a => '<label><input type="checkbox"><span>' + a[0] + '</span><span class="amt">' + a[1] + '</span></label>').join('') + '</div></div>';
+  else { const s = x.steps[CK.i];
+    h += '<div class="cbody"><div class="cno">' + T('stepN', { a: CK.i + 1, b: n }) + '</div><div class="ctext">' + s.t + '</div>';
+    if (s.sec) h += '<button class="timer' + (CK.end ? ' end' : CK.run ? ' run' : '') + '" type="button" id="ckT">' + (CK.end ? T('timeUp') : CK.run ? T('pause', { t: mmss(CK.left) }) : T('timerStart', { t: mmss(CK.left) })) + '</button>';
+    h += '</div>'; }
+  const last = CK.i === n - 1;
+  h += '<div class="cnav"><button class="cta alt" type="button" id="ckP"' + (CK.i < 0 ? ' disabled' : '') + '>' + T('prev') + '</button><button class="cta" type="button" id="ckN">' + (CK.i < 0 ? T('cookStart') : last ? T('done') : T('nextStep')) + '</button></div>';
+  $('cookBody').innerHTML = h;
+  $('ckX').onclick = () => { stopTimer(); PF.keepAwake(false); close('cook'); openRecipe(CK.id); };
+  $('ckP').onclick = () => go(-1); $('ckN').onclick = () => (last ? finishCook() : go(1));
+  const t = $('ckT'); if (t) t.onclick = toggleTimer;
+}
+function go(d) { stopTimer(); CK.i += d; CK.end = false; CK.run = false; const s = R(CK.id).real.steps[CK.i]; CK.left = s && s.sec ? s.sec : 0; renderCook(); }
+function toggleTimer() {
+  if (CK.end) { stopRing(); CK.end = false; CK.left = R(CK.id).real.steps[CK.i].sec; renderCook(); return; }
+  if (CK.run) { CK.run = false; stopTimer(); renderCook(); return; }
+  CK.run = true; renderCook();
+  PF.scheduleTimer(CK.left, R(CK.id).n);
+  CK.iv = setInterval(() => { CK.left--; if (CK.left <= 0) { stopTimer(); CK.run = false; CK.end = true; CK.left = 0; startRing(); } renderCook(); }, 1000);
+}
+function finishCook() {
+  stopTimer(); PF.keepAwake(false); close('cook');
+  const first = !S.cooked[CK.id]; S.cooked[CK.id] = 1; if (first) S.coins += 100; save(); coinsUI();
+  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(R(CK.id).art, 9) + '</div><h2 style="text-align:center">' + T('cookDone', { n: R(CK.id).n }) + '</h2><p class="note" style="font-size:13px">' + (first ? T('cookFirst') : T('cookAgain')) + '</p><button class="cta green" type="button" data-close="offerM">' + T('enjoy') + '</button>';
+  open('offerM'); if (first) SFX.coin();
+}
+
+/* 상점 + 가짜 결제창 + 가짜 광고 */
+const BICON = { clean: '<svg viewBox="0 0 48 48"><rect x="10" y="4" width="28" height="40" rx="6" fill="#BFE6FF" stroke="#fff" stroke-width="2.5"/><path d="M10 18h28" stroke="#fff" stroke-width="2.5"/><path d="M20 28l3 3 6-7" stroke="#2DBE5E" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>', regular: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#FFB548"/><circle cx="18" cy="21" r="2.6" fill="#5A3500"/><circle cx="30" cy="21" r="2.6" fill="#5A3500"/><path d="M16 29q8 7 16 0" stroke="#5A3500" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' };
+function openShop() { renderShop(); open('shopM'); }
+function renderShop() {
+  if (S.adCoin.d !== today()) S.adCoin = { d: today(), n: 0 };
+  const owned = it => (it.id === 'noads' && S.noAds) || (it.id === 'start' && S.starter) || (it.id === 'chef' && S.noAds && S.allBook) || (it.id === 'pass' && S.pass && S.pass.left > 0);
+  const IC = { noAds: '<svg viewBox="0 0 24 24" fill="none" stroke="#1E2546" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M4 20L20 4"/></svg>', allBook: '<svg viewBox="0 0 24 24" fill="none" stroke="#1E2546" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2"/></svg>' };
+  let h = '<div class="prod"><span class="ic" style="background:#FFF3CC">' + icon('coin') + '</span><span class="tx"><b>' + T('freeCoin') + '</b><span>' + T('freeCoinD', { n: S.adCoin.n }) + '</span></span><button class="buy c" type="button" id="adCoin"' + (S.adCoin.n >= 5 ? ' disabled' : '') + '>' + T('watch') + '</button></div>';
+  let lastSec = '';
+  h += SHOP.map(it => { const o = owned(it); const head = it.sec !== lastSec ? '<div class="shsec">' + T('sec_' + it.sec) + '</div>' : ''; lastSec = it.sec;
+    const ic = it.grant.pass || it.grant.starter ? icon('coin') : it.grant.coins && !it.grant.noAds ? icon('coin') : it.grant.noAds ? IC.noAds : it.grant.allBook ? IC.allBook : (it.grant.clean && it.grant.regular ? '<span style="display:flex;width:34px;height:34px"><span style="width:20px;height:34px">' + BICON.clean + '</span><span style="width:20px;height:34px;margin-left:-6px">' + BICON.regular + '</span></span>' : '<span style="display:block;width:34px;height:34px">' + (it.grant.clean ? BICON.clean : BICON.regular) + '</span>');
+    return head + '<div class="prod">' + (it.tag ? '<span class="ribbon">' + it.tag + '</span>' : '') + '<span class="ic" style="background:' + (it.price ? '#E6EEFF' : '#F3EEE2') + '">' + ic + '</span><span class="tx"><b>' + it.n + '</b>' + (it.d ? '<span>' + it.d + '</span>' : '') + '</span>' +
+      '<button class="buy' + (o ? ' done' : it.coin ? ' c' : '') + '" type="button" data-id="' + it.id + '"' + (o ? ' disabled' : '') + '>' + (o ? (it.id === 'pass' ? T('passLeft', { n: S.pass.left }) : T('owned')) : it.price ? window.PRICE(it.price) : T('coinN', { n: it.coin })) + '</button></div>'; }).join('');
+  h += '<button class="cta alt" type="button" id="restore">' + T('restore') + '</button>';
+  $('shopList').innerHTML = h;
+  $('shopList').querySelectorAll('.buy[data-id]').forEach(b => b.onclick = () => buy(SHOP.find(s => s.id === b.dataset.id), renderShop));
+  $('adCoin').onclick = () => PF.showRewarded().then(ok => { if (ok) { S.adCoin.n++; grant({ coins: 50 }); renderShop(); } });
+  $('restore').onclick = () => PF.restorePurchases().then(ids => { const g = {}; if (ids.includes('noads')) g.noAds = 1; if (ids.includes('chef')) { g.noAds = 1; g.allBook = 1; } if (ids.includes('start')) g.starter = 1; if (Object.keys(g).length) { grant(g); renderShop(); } else toast(T('restoreNone')); });
+}
+function buy(it, cb) {
+  if (it.coin) { if (S.coins < it.coin) { toast(T('noCoin')); SFX.bad(); return; } S.coins -= it.coin; grant(it.grant); cb && cb(); return; }
+  PF.purchase(it).then(ok => { if (ok) { grant(it.grant); cb && cb(); } });
+}
+function grant(g) {
+  if (g.noAds) { S.noAds = true; PF.hideBanner(); } if (g.allBook) S.allBook = true; if (g.coins) S.coins += g.coins; if (g.starter) S.starter = true;
+  if (g.pass) { S.pass = { left: (S.pass && S.pass.left || 0) + g.pass, last: today() }; }
+  ['clean', 'regular'].forEach(b => { if (g[b]) S.boost[b] += g[b]; });
+  app.classList.toggle('noads', !!S.noAds); coinsUI(); save(); SFX.coin(); PF.haptic(15);
+  toast(g.starter ? T('g_start') : g.pass ? T('g_pass') : g.noAds && g.coins ? T('g_chef') : g.noAds ? T('g_noads') : g.allBook ? T('g_book') : g.coins ? T('plusCoin', { n: g.coins.toLocaleString() }) : T('g_item'));
+}
+PF.ui = {
+  showStore(it) {
+    return new Promise(res => {
+      $('storeBody').innerHTML = '<div class="sh">' + T('storeH') + '</div><div class="item"><span class="ap"><svg viewBox="0 0 40 40"><use href="#i-egg"/></svg></span><div style="flex:1"><b style="font-size:15px">' + it.n + '</b><div style="font-size:12px;color:#6B6B70">' + T('title') + ' · ' + T('iap') + '</div></div><b style="font-size:17px">' + window.PRICE(it.price) + '</b></div>' +
+        '<div class="demo">' + T('storeDemo') + '</div><button class="pay" type="button" id="stPay">' + T('buy') + '</button><button class="cta alt" type="button" id="stNo" style="height:44px;font-size:15px">' + T('cancel') + '</button>';
+      open('storeM');
+      $('stPay').onclick = () => { $('stPay').textContent = T('processing'); setTimeout(() => { close('storeM'); res(true); }, 700); };
+      $('stNo').onclick = () => { close('storeM'); res(false); };
+    });
+  },
+  showAd(kind) {
+    return new Promise(res => {
+      const rew = kind === 'rewarded'; let left = 5;
+      $('adLab').textContent = rew ? T('adReward') : T('adInter');
+      const a = pick([[T('adA'), T('adAs')], [T('adB'), T('adBs')]]);
+      $('adBody').innerHTML = '<div class="fake">' + window.dishSVG(pick(RECIPES).art, 3).replace('<svg ', '<svg style="width:170px;height:140px" ') + '</div><div class="big">' + a[0] + '</div><div class="sm">' + a[1] + (rew ? '<br>' + T('adRewardNote') : '') + '</div>';
+      const cd = $('adCd'); cd.textContent = left; cd.disabled = true; open('ad');
+      const iv = setInterval(() => { left--; if (left <= 0) { clearInterval(iv); cd.textContent = '×'; cd.disabled = false; } else cd.textContent = left; }, 1000);
+      cd.onclick = () => { if (left > 0) return; close('ad'); if (rew) toast(T('rewardGot')); res(true); };
+    });
+  }
+};
+
+/* 새 가게(단계) */
+function stageUpModal(si, cb) {
+  const st = STAGES[si], prev = STAGES[si - 1], neu = st.ing.filter(k => !prev.ing.includes(k)); SFX.win();
+  $('stageBody').innerHTML = '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('stageUp') + '</span><h2>' + st.n + '</h2><p class="note">' + T('newIng') + '</p><div class="newings">' + neu.map(k => '<span style="--t1:' + img(k) + '">' + icon(k) + '</span>').join('') + '</div><button class="cta green" type="button" id="stOk" style="width:100%">' + T('ok') + '</button>';
+  open('stageM'); $('stOk').onclick = () => { close('stageM'); cb && cb(); };
+}
+
+/* 설정: 소리, 언어, 음식(나라), 게임 방법, 초기화 */
+function openMenu() {
+  const seg = (opts, cur, attr) => '<div class="seg">' + opts.map(([v, t]) => '<button type="button" data-' + attr + '="' + v + '" class="' + (v === cur ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
+  $('menuBody').innerHTML = '<div class="shead"><h2>' + T('settings') + '</h2>' + X('menuM') + '</div>' +
+    '<button class="cta alt" type="button" id="mSnd">' + T('sound') + ' · ' + (S.sound ? T('on') : T('off')) + '</button>' +
+    '<span class="mlabel">' + T('lang') + '</span>' + seg(Object.entries(L.LANGS), L.LANG, 'lang') +
+    '<span class="mlabel">' + T('food') + '</span>' + seg(Object.keys(L.PACKS_N).map(k => [k, L.PACKS_N[k][L.LANG]]), L.PACK, 'pack') +
+    '<button class="cta alt" type="button" id="mHow">' + T('howto') + '</button><button class="cta alt" type="button" id="mReset">' + T('reset') + '</button><p class="note">' + T('title') + ' · ' + T('ver') + '</p>';
+  open('menuM');
+  $('mSnd').onclick = () => { S.sound = !S.sound; save(); $('mSnd').textContent = T('sound') + ' · ' + (S.sound ? T('on') : T('off')); };
+  $('menuBody').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang !== L.LANG) { save(); L.set(b.dataset.lang, null); } });
+  $('menuBody').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { if (b.dataset.pack !== L.PACK) { save(); L.set(null, b.dataset.pack); } });
+  $('mHow').onclick = () => { close('menuM'); intro(true); };
+  $('mReset').onclick = () => ask(T('resetQ'), T('resetD'), T('resetOk')).then(ok => { if (ok) { const h = S.hideIntro; S = freshSave(); S.hideIntro = h; RUN = null; save(); close('menuM'); renderHome(); } });
+}
+function intro(fromMenu) {
+  $('introBody').innerHTML = '<h2 style="text-align:center">' + T('howT') + '</h2><div class="steps">' + ['h1', 'h2', 'h3', 'h4', 'h5'].map((k, i) => '<div class="step"><span class="no">' + (i + 1) + '</span><div>' + T(k) + '</div></div>').join('') + '</div>' +
+    (fromMenu ? '' : '<label class="chk"><input type="checkbox" id="inHide">' + T('hideToday') + '</label>') + '<button class="cta green" type="button" id="inOk">' + T('gotIt') + '</button>';
+  open('introM');
+  $('inOk').onclick = () => { const c = $('inHide'); if (c && c.checked) { S.hideIntro = today(); save(); } close('introM'); };
+}
+
+/* 시작 */
+window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, renderHome, renderPlay, place, hideHand });
+load(); staticTexts(); fallingBlocks(); renderHome();
+PF.ready(() => { if (!S.noAds) PF.showBanner(); });
+try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
+if (S.hideIntro !== today()) intro(false);
+})();

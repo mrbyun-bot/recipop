@@ -1,0 +1,151 @@
+# Android 빌드: 웹 게임을 앱으로 감싸 서명된 .aab 를 만들고, (선택) Google Play 내부 테스트에 올린다.
+# 손으로만 실행한다(Actions 탭 > android-play > Run workflow). 설정 방법: docs/CI.md
+#
+# 필요한 비밀 값(값은 채팅·문서·코드에 적지 않는다)
+#   ANDROID_KEYSTORE_B64       업로드 키(.jks)를 base64 로 바꾼 글자
+#   ANDROID_KEYSTORE_PASSWORD  키 저장소 비밀번호
+#   ANDROID_KEY_ALIAS          키 별칭 (예: upload)
+#   ANDROID_KEY_PASSWORD       키 비밀번호
+#   (real_ads 때) ADMOB_ANDROID_APP_ID, ADMOB_ANDROID_BANNER, ADMOB_ANDROID_INTERSTITIAL, ADMOB_ANDROID_REWARDED
+#   (선택) RC_ANDROID_KEY            RevenueCat Android 공개 키(goog_...)
+#   (선택) PLAY_SERVICE_ACCOUNT_JSON Play Console 서비스 계정 JSON 전체 → 있으면 내부 테스트에 자동 업로드
+name: android-play
+
+on:
+  workflow_dispatch:
+    inputs:
+      real_ads:
+        description: "실제 AdMob ID 로 만들기(끄면 구글 시험 광고)"
+        type: boolean
+        default: false
+      version:
+        description: "앱 버전(스토어에 보이는 번호, 예: 1.0.0)"
+        type: string
+        default: "1.0.0"
+      upload:
+        description: "Google Play 내부 테스트에 올리기 (첫 번째 .aab 는 Play Console 에서 손으로 올려야 함)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_ID: com.mrbyun.recipop
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 비밀 값 확인
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for n in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!n}" ]; then echo "::error::비밀 값 $n 이(가) 비었습니다. docs/CI.md 의 '안드로이드 업로드 키' 를 보세요."; exit 1; fi
+          done
+
+      - name: 비밀 설정 파일 만들기 (저장소에는 올라가지 않음)
+        env:
+          ADMOB_ANDROID_APP_ID: ${{ secrets.ADMOB_ANDROID_APP_ID }}
+          ADMOB_ANDROID_BANNER: ${{ secrets.ADMOB_ANDROID_BANNER }}
+          ADMOB_ANDROID_INTERSTITIAL: ${{ secrets.ADMOB_ANDROID_INTERSTITIAL }}
+          ADMOB_ANDROID_REWARDED: ${{ secrets.ADMOB_ANDROID_REWARDED }}
+          RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
+        run: |
+          if [ "${{ inputs.real_ads }}" = "true" ]; then
+            for n in ADMOB_ANDROID_APP_ID ADMOB_ANDROID_BANNER ADMOB_ANDROID_INTERSTITIAL ADMOB_ANDROID_REWARDED; do
+              if [ -z "${!n}" ]; then echo "::error::real_ads 를 켰지만 $n 비밀 값이 없습니다."; exit 1; fi
+            done
+            ADS="ADS_TEST:false,ADS_ANDROID:{banner:'$ADMOB_ANDROID_BANNER',interstitial:'$ADMOB_ANDROID_INTERSTITIAL',rewarded:'$ADMOB_ANDROID_REWARDED'},"
+            echo "GAD_APP_ID=$ADMOB_ANDROID_APP_ID" >> "$GITHUB_ENV"
+          else
+            ADS="ADS_TEST:true,"
+            echo "GAD_APP_ID=ca-app-pub-3940256099942544~3347511713" >> "$GITHUB_ENV"
+          fi
+          echo "window.APP_SECRETS={${ADS}REVENUECAT_ANDROID:'${RC_ANDROID_KEY}'};" > public/config.secret.js
+          [ -n "$RC_ANDROID_KEY" ] && echo "결제 키 있음" || echo "::warning::RC_ANDROID_KEY 없음: 결제가 꺼진 빌드입니다."
+
+      - name: 웹 게임 빌드 → Android 프로젝트 만들기
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          npx cap add android
+          npx cap sync android
+          npx @capacitor/assets generate --android --iconBackgroundColor '#3BB29C' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
+
+      - name: 앱 ID·버전·광고 앱 ID 넣기
+        run: |
+          G=android/app/build.gradle
+          sed -i -E "s/applicationId \"[^\"]+\"/applicationId \"$APP_ID\"/" $G
+          sed -i -E "s/versionCode [0-9]+/versionCode $((100 + VERSION_CODE))/" $G
+          sed -i -E "s/versionName \"[^\"]+\"/versionName \"${{ inputs.version }}\"/" $G
+          grep -nE "applicationId|versionCode|versionName" $G
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i "s#<application#<application#" $M
+          sed -i "0,/<\/application>/s##    <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"$GAD_APP_ID\"/>\n    </application>#" $M
+          sed -i 's#<activity#<activity android:screenOrientation="portrait"#' $M
+          grep -n "APPLICATION_ID" $M | sed -E 's/value="[^"]+"/value="(숨김)"/'
+
+      - name: 서명 키 풀기
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d ' \n\r' | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: 서명된 .aab 만들기
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease \
+            -Pandroid.injected.signing.store.file="$KEYSTORE" \
+            -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+          ls -la app/build/outputs/bundle/release/
+
+      - name: .aab 내려받기용으로 남기기 (Actions 실행 화면 아래 Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: recipop-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 14
+
+      - name: Google Play 내부 테스트에 올리기
+        if: ${{ inputs.upload }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.mrbyun.recipop
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+
+      - name: 정리
+        if: always()
+        run: rm -f "$KEYSTORE" public/config.secret.js dist/config.secret.js

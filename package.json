@@ -1,0 +1,34 @@
+{
+  "name": "recipop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "vite build && npx cap sync",
+    "ios": "vite build && npx cap sync ios && npx cap open ios",
+    "android": "vite build && npx cap sync android && npx cap open android",
+    "assets": "npx @capacitor/assets generate --iconBackgroundColor '#3BB29C' --splashBackgroundColor '#1B2E42'"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "latest",
+    "@capacitor-community/keep-awake": "latest",
+    "@capacitor/android": "latest",
+    "@capacitor/core": "latest",
+    "@capacitor/haptics": "latest",
+    "@capacitor/ios": "latest",
+    "@capacitor/local-notifications": "latest",
+    "@capacitor/splash-screen": "latest",
+    "@fontsource/fredoka": "latest",
+    "@fontsource/m-plus-rounded-1c": "latest",
+    "@noonnu/cafe24-ssurround": "0.1.0",
+    "@revenuecat/purchases-capacitor": "latest",
+    "pretendard": "latest"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "latest",
+    "@capacitor/cli": "latest",
+    "vite": "latest"
+  }
+}

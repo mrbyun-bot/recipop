@@ -1,0 +1,109 @@
+/* 플랫폼 연결층 — 브라우저에서는 데모, 앱(Capacitor) 안에서는 진짜 결제·광고·진동·알림
+ * 앱에서는 src/native.js 가 플러그인을 window.NativePlugins 에 넣고 'native-ready' 이벤트를 보냅니다.
+ * 결제: RevenueCat(@revenuecat/purchases-capacitor) → App Store / Google Play
+ * 광고: @capacitor-community/admob (배너·전면·보상형)
+ * 진동: @capacitor/haptics   알림: @capacitor/local-notifications   화면 유지: @capacitor-community/keep-awake */
+(function () {
+  const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const P = () => window.NativePlugins || {};
+  const CFG = () => window.APP_CONFIG || {};
+  const waiters = [];
+  let nativeReady = false;
+  window.addEventListener('native-ready', () => { nativeReady = true; waiters.splice(0).forEach(f => { try { f(); } catch (e) {} }); });
+
+  window.Platform = {
+    get name() { return isNative() ? 'native' : 'web-demo'; },
+    ui: null, // game.js가 데모 화면 함수(showStore, showAd)를 연결
+    ready(fn) { if (!isNative() || nativeReady) fn(); else waiters.push(fn); },
+
+    /* ---------- 결제 ---------- */
+    async purchase(product) {                       // → Promise<boolean>
+      if (!isNative()) return this.ui.showStore(product);
+      const pid = (CFG().PRODUCTS || {})[product.id]; const Purchases = P().Purchases;
+      if (!pid || !Purchases) return false;
+      try {
+        const { products } = await Purchases.getProducts({ productIdentifiers: [pid], type: 'NON_SUBSCRIPTION' });
+        if (!products || !products.length) return false;
+        await Purchases.purchaseStoreProduct({ product: products[0] });
+        return true;
+      } catch (e) { return false; }                 // 사용자가 취소해도 false
+    },
+    async restorePurchases() {                       // → Promise<string[]> (게임 상품 id 목록)
+      if (!isNative() || !P().Purchases) return [];
+      try {
+        const { customerInfo } = await P().Purchases.restorePurchases();
+        const bought = (customerInfo.nonSubscriptionTransactions || []).map(t => t.productIdentifier);
+        const map = CFG().PRODUCTS || {};
+        return Object.keys(map).filter(k => bought.includes(map[k]));
+      } catch (e) { return []; }
+    },
+
+    /* ---------- 광고 ---------- */
+    async showBanner() {
+      if (!isNative() || !P().AdMob) return;
+      try { document.documentElement.classList.add('native-banner'); await P().AdMob.showBanner({ adId: CFG().ADS.banner, adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', margin: 0, isTesting: !!CFG().ADS_TEST }); } catch (e) {}
+    },
+    async hideBanner() {
+      document.documentElement.classList.remove('native-banner');
+      if (!isNative() || !P().AdMob) return;
+      try { await P().AdMob.removeBanner(); } catch (e) {}
+    },
+    async showInterstitial() {                       // → Promise<void>
+      if (!isNative()) return this.ui.showAd('interstitial');
+      const A = P().AdMob; if (!A) return;
+      try { await A.prepareInterstitial({ adId: CFG().ADS.interstitial, isTesting: !!CFG().ADS_TEST }); await A.showInterstitial(); } catch (e) {}
+    },
+    async showRewarded() {                           // → Promise<boolean> (끝까지 봤는지)
+      if (!isNative()) return this.ui.showAd('rewarded');
+      const A = P().AdMob; if (!A) return false;
+      try { await A.prepareRewardVideoAd({ adId: CFG().ADS.rewarded, isTesting: !!CFG().ADS_TEST }); const r = await A.showRewardVideoAd(); return !!r; } catch (e) { return false; }
+    },
+
+    /* ---------- 진동(손맛) ---------- */
+    haptic(p) {
+      if (isNative() && P().Haptics) { const H = P().Haptics; const ms = Array.isArray(p) ? p[0] : p; try { H.impact({ style: ms >= 50 ? 'HEAVY' : ms >= 20 ? 'MEDIUM' : 'LIGHT' }); } catch (e) {} return; }
+      try { navigator.vibrate && navigator.vibrate(p); } catch (e) {}
+    },
+    /* 줄 터질 때: 줄 수·콤보가 클수록 세고 길게 */
+    clearHaptic(lines, combo) {
+      if (isNative() && P().Haptics) {
+        const H = P().Haptics, seq = [];
+        const n = lines >= 3 ? 3 : lines;
+        for (let i = 0; i < n; i++) seq.push(() => H.impact({ style: lines >= 2 ? 'HEAVY' : 'MEDIUM' }));
+        if (lines >= 3) seq.push(() => H.notification({ type: 'SUCCESS' }));
+        for (let i = 0; i < Math.min(Math.max(combo - 2, 0), 4); i++) seq.push(() => H.impact({ style: 'LIGHT' }));
+        seq.forEach((f, i) => setTimeout(() => { try { f(); } catch (e) {} }, i * 70));
+        return;
+      }
+      const base = lines >= 4 ? [70, 30, 70, 30, 70, 30, 140] : lines === 3 ? [60, 30, 60, 30, 110] : lines === 2 ? [45, 30, 80] : [35];
+      const extra = []; for (let i = 0; i < Math.min(Math.max(combo - 2, 0), 4); i++) extra.push(25, 18);
+      this.haptic(extra.length ? base.concat([40], extra) : base);
+    },
+
+    /* ---------- 요리 타이머 알림 (화면이 꺼져도 울림) ---------- */
+    async scheduleTimer(sec, dishName) {
+      if (!isNative() || !P().LocalNotifications || !sec) return;
+      const L = P().LocalNotifications;
+      try {
+        const perm = await L.checkPermissions(); if (perm.display !== 'granted') await L.requestPermissions();
+        await L.schedule({ notifications: [{ id: 7001, title: dishName, body: (window.T ? window.T('timeUp') : 'Time!'), schedule: { at: new Date(Date.now() + sec * 1000), allowWhileIdle: true }, sound: undefined }] });
+      } catch (e) {}
+    },
+    async cancelTimer() {
+      if (!isNative() || !P().LocalNotifications) return;
+      try { await P().LocalNotifications.cancel({ notifications: [{ id: 7001 }] }); } catch (e) {}
+    },
+
+    /* ---------- 화면 켜짐 유지 (요리 모드) ---------- */
+    async keepAwake(on) {
+      if (isNative() && P().KeepAwake) { try { on ? await P().KeepAwake.keepAwake() : await P().KeepAwake.allowSleep(); } catch (e) {} return; }
+      try {
+        if (on && navigator.wakeLock) this._lock = await navigator.wakeLock.request('screen');
+        else if (this._lock) { this._lock.release(); this._lock = null; }
+      } catch (e) {}
+    },
+
+    /* 스토어 국가 (앱에서는 native.js가 window.__STORE_COUNTRY 를 채움) */
+    storeCountry() { return (window.__STORE_COUNTRY || '').toUpperCase(); }
+  };
+})();

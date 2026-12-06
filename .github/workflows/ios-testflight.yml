@@ -1,0 +1,222 @@
+# iOS TestFlight 자동 업로드: 클라우드 맥이 웹 게임을 앱으로 감싸 Archive 하고 App Store Connect 로 올린다.
+# 손으로만 실행한다(Actions 탭 > ios-testflight > Run workflow). 설정 방법: docs/CI.md
+#
+# 필요한 비밀 값(Settings > Secrets and variables > Actions > Repository secrets). 값은 채팅·문서·코드에 적지 않는다.
+#   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 / TEAM_ID   (아일랜드 러너 저장소와 같은 값)
+#   (real_ads 때) ADMOB_IOS_APP_ID, ADMOB_IOS_BANNER, ADMOB_IOS_INTERSTITIAL, ADMOB_IOS_REWARDED
+#   (선택) RC_IOS_KEY   RevenueCat iOS 공개 키(appl_...). 없으면 결제가 꺼진 빌드
+name: ios-testflight
+
+on:
+  workflow_dispatch:
+    inputs:
+      real_ads:
+        description: "실제 AdMob ID 로 올리기(끄면 구글 시험 광고, TestFlight 시험용)"
+        type: boolean
+        default: false
+      version:
+        description: "앱 버전(스토어에 보이는 번호, 예: 1.0.0)"
+        type: string
+        default: "1.0.0"
+      runner:
+        description: "맥 러너 이미지"
+        type: choice
+        options: [xcode-27, macos-26, macos-15]
+        default: xcode-27
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    env:
+      ARCHIVE: ${{ github.workspace }}/build/Recipop.xcarchive
+      EXPORT: ${{ github.workspace }}/build/export
+      BUNDLE_ID: com.mrbyun.recipop
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v4
+
+      - name: 비밀 값 확인
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          echo "KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 TEAM_ID; do
+            if [ -z "${!n}" ]; then echo "::error::비밀 값 $n 이(가) 비었습니다. docs/CI.md 를 보세요."; exit 1; fi
+          done
+
+      - name: Xcode 고르기
+        run: |
+          XC="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 비밀 설정 파일 만들기 (public/config.secret.js, 저장소에는 올라가지 않음)
+        env:
+          ADMOB_IOS_BANNER: ${{ secrets.ADMOB_IOS_BANNER }}
+          ADMOB_IOS_INTERSTITIAL: ${{ secrets.ADMOB_IOS_INTERSTITIAL }}
+          ADMOB_IOS_REWARDED: ${{ secrets.ADMOB_IOS_REWARDED }}
+          ADMOB_IOS_APP_ID: ${{ secrets.ADMOB_IOS_APP_ID }}
+          RC_IOS_KEY: ${{ secrets.RC_IOS_KEY }}
+        run: |
+          if [ "${{ inputs.real_ads }}" = "true" ]; then
+            for n in ADMOB_IOS_APP_ID ADMOB_IOS_BANNER ADMOB_IOS_INTERSTITIAL ADMOB_IOS_REWARDED; do
+              if [ -z "${!n}" ]; then echo "::error::real_ads 를 켰지만 $n 비밀 값이 없습니다."; exit 1; fi
+            done
+            ADS="ADS_TEST:false,ADS_IOS:{banner:'$ADMOB_IOS_BANNER',interstitial:'$ADMOB_IOS_INTERSTITIAL',rewarded:'$ADMOB_IOS_REWARDED'},"
+            echo "GAD_APP_ID=$ADMOB_IOS_APP_ID" >> "$GITHUB_ENV"
+          else
+            ADS="ADS_TEST:true,"
+            echo "GAD_APP_ID=ca-app-pub-3940256099942544~1458002511" >> "$GITHUB_ENV"
+          fi
+          echo "window.APP_SECRETS={${ADS}REVENUECAT_IOS:'${RC_IOS_KEY}'};" > public/config.secret.js
+          [ -n "$RC_IOS_KEY" ] && echo "결제 키 있음" || echo "::warning::RC_IOS_KEY 없음: 결제가 꺼진 빌드입니다."
+
+      - name: 웹 게임 빌드 → iOS 프로젝트 만들기
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          npx cap add ios
+          npx cap sync ios
+          npx @capacitor/assets generate --ios --iconBackgroundColor '#3BB29C' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
+
+      - name: Info.plist 채우기 (광고 앱 ID, 추적 문구, 암호화 신고)
+        run: |
+          P=ios/App/App/Info.plist
+          PB=/usr/libexec/PlistBuddy
+          $PB -c "Delete :GADApplicationIdentifier" $P 2>/dev/null || true
+          $PB -c "Add :GADApplicationIdentifier string $GAD_APP_ID" $P
+          $PB -c "Add :NSUserTrackingUsageDescription string 맞춤 광고를 보여 드리고 게임을 무료로 운영하기 위해 사용해요." $P || true
+          $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          $PB -c "Add :CFBundleDisplayName string Recipop" $P 2>/dev/null || $PB -c "Set :CFBundleDisplayName Recipop" $P
+          $PB -c "Add :SKAdNetworkItems array" $P || true
+          $PB -c "Add :SKAdNetworkItems:0 dict" $P
+          $PB -c "Add :SKAdNetworkItems:0:SKAdNetworkIdentifier string cstr6suwn9.skadnetwork" $P
+          $PB -c "Delete :UISupportedInterfaceOrientations" $P 2>/dev/null || true
+          $PB -c "Add :UISupportedInterfaceOrientations array" $P
+          $PB -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" $P
+          plutil -lint $P
+
+      - name: API 키 파일 만들기
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          BODY=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r' | sed -E 's/\\n/ /g; s/-----(BEGIN|END)[A-Z ]*-----//g' | tr -d ' \n\t')
+          if [ "${#BODY}" -lt 120 ]; then echo "::error::ASC_KEY_P8 비밀 값이 너무 짧습니다."; exit 1; fi
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          openssl pkey -in "$KEY_PATH" -noout && echo "키 형식 확인 통과"
+
+      - name: 오래된 개발 인증서 정리 (CI 가 만든 것만, 실패해도 계속)
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography || python3 -m pip install --quiet pyjwt cryptography
+          ASC_KEY_PATH="$KEY_PATH" python3 tools/asc_cleanup_certs.py
+
+      - name: Archive
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          mkdir -p build
+          set -o pipefail
+          if [ -d ios/App/App.xcworkspace ]; then SRC=(-workspace ios/App/App.xcworkspace); else SRC=(-project ios/App/App.xcodeproj); fi
+          xcodebuild archive \
+            "${SRC[@]}" \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            MARKETING_VERSION="${{ inputs.version }}" \
+            CURRENT_PROJECT_VERSION="$((100 + BUILD_NUMBER))" \
+            TARGETED_DEVICE_FAMILY=1 \
+            2>&1 | tee build/archive.log | tail -n 40
+
+      - name: 올리기 설정 파일 만들기
+        env:
+          TEAM_ID: ${{ secrets.TEAM_ID }}
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+
+      - name: App Store Connect 로 올리기 (일시 오류는 최대 3번 다시 시도)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          for attempt in 1 2 3; do
+            echo "== 올리기 시도 $attempt ==" | tee -a build/export.log
+            set +e
+            xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
+              -exportOptionsPlist build/ExportOptions.plist -allowProvisioningUpdates \
+              -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+              >> build/export.log 2>&1
+            code=$?
+            set -e
+            tail -n 15 build/export.log
+            if [ "$code" -eq 0 ]; then echo "올리기 끝. 10~30분 뒤 TestFlight 에 빌드 $((100 + BUILD_NUMBER)) 가 보입니다."; exit 0; fi
+            [ "$attempt" -lt 3 ] && { echo "실패(코드 $code). 90초 뒤 다시 시도"; sleep 90; }
+          done
+          exit 1
+
+      - name: 실패 원인 요약
+        if: failure()
+        run: |
+          for f in build/archive.log build/export.log; do
+            [ -f "$f" ] || continue
+            MSG=$( { grep -nE "error|Error|FAILED|No profile|No signing|requires|xcodebuild:" "$f" | cut -c1-260 | head -12; echo "---- 마지막 20줄 ----"; tail -n 20 "$f" | cut -c1-260; } | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=$f 요약::$MSG"
+          done
+
+      - name: 정리 (키·비밀 설정 지우기)
+        if: always()
+        run: rm -f "$KEY_PATH" public/config.secret.js dist/config.secret.js
+
+      - name: 로그 남기기 (비밀 값 없음)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-logs
+          path: |
+            build/archive.log
+            build/export.log
+          retention-days: 7
+          if-no-files-found: ignore
