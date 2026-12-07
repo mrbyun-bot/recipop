@@ -26,6 +26,7 @@ def reset():
     s.render.film_transparent = False
     s.view_settings.view_transform = 'Standard'
     s.view_settings.look = 'None'
+    s.view_settings.gamma = 1.0
     s.view_settings.exposure = 0.0
     return s
 
@@ -63,6 +64,11 @@ def grad_mat(name, top, bot):
     return m
 
 
+def spin(o, rot):
+    o.rotation_euler = [math.radians(a) for a in rot]
+    bpy.context.view_layer.update()
+
+
 def bevel_cube(loc, size, rot=(0, 0, 0), m=None, name='cube'):
     bpy.ops.mesh.primitive_cube_add(size=size, location=loc, rotation=[math.radians(a) for a in rot])
     o = bpy.context.object; o.name = name
@@ -93,7 +99,7 @@ def face(cube, size, mood='happy'):
     s = size; c = Vector(cube.location); f = -s * 0.5 - 0.005
     objs = []
     for dx in (-0.2, 0.2):
-        e = sphere(c + Vector((dx * s, f, 0.06 * s)), 0.11 * s, (1, 0.45, 1.25), BLACK); objs.append(e)
+        e = sphere(c + Vector((dx * s, f, 0.07 * s)), 0.13 * s, (1, 0.45, 1.3), BLACK); objs.append(e)
         objs.append(sphere(c + Vector((dx * s - 0.035 * s, f - 0.045 * s, 0.13 * s)), 0.035 * s, (1, 1, 1), WHITE))
     for dx in (-0.33, 0.33):
         objs.append(sphere(c + Vector((dx * s, f + 0.01 * s, -0.1 * s)), 0.075 * s, (1, 0.2, 0.6), CHEEK))
@@ -110,7 +116,7 @@ def face(cube, size, mood='happy'):
 
 
 def chef_hat(cube, size):
-    wm = mat('hat', (0.97, 0.97, 1.0), rough=0.55, coat=0.1, sss=0.2)
+    wm = mat('hat', (0.82, 0.84, 0.9), rough=0.6, coat=0.1, sss=0.1)
     c = Vector(cube.location); top = c.z + size * 0.5
     bpy.ops.mesh.primitive_cylinder_add(radius=size * 0.36, depth=size * 0.26, location=(c.x, c.y, top + size * 0.1), vertices=64)
     band = bpy.context.object; bpy.ops.object.shade_smooth(); band.data.materials.append(wm)
@@ -127,7 +133,7 @@ def world_bg(top, bot, ray=None):
     s = bpy.context.scene
     w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True
     w.node_tree.nodes['Background'].inputs['Color'].default_value = (1, 1, 1, 1)
-    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.6
+    w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.25
     bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 12, 0), rotation=(math.radians(90), 0, 0))
     p = bpy.context.object
     m = bpy.data.materials.new('bg'); m.use_nodes = True; nt = m.node_tree
@@ -135,7 +141,7 @@ def world_bg(top, bot, ray=None):
     out = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeEmission')
     tc = nt.nodes.new('ShaderNodeTexCoord'); mp = nt.nodes.new('ShaderNodeMapping')
     gr = nt.nodes.new('ShaderNodeTexGradient'); gr.gradient_type = 'SPHERICAL'
-    mp.inputs['Location'].default_value = (0, 0.1, 0); mp.inputs['Scale'].default_value = (0.09, 0.09, 0.09)
+    mp.inputs['Location'].default_value = (0, 0.1, 0); mp.inputs['Scale'].default_value = (0.16, 0.16, 0.16)
     ramp = nt.nodes.new('ShaderNodeValToRGB')
     ramp.color_ramp.elements[0].color = (*bot, 1); ramp.color_ramp.elements[1].color = (*top, 1)
     nt.links.new(tc.outputs['Object'], mp.inputs[0]); nt.links.new(mp.outputs[0], gr.inputs[0])
@@ -169,10 +175,10 @@ def lights_camera(target=(0, 0, 0), dist=9, lens=60, elev=8):
         bpy.ops.object.light_add(type='AREA', location=loc); l = bpy.context.object
         l.data.energy = e; l.data.size = size; l.data.color = color
         t = l.constraints.new('TRACK_TO'); t.target = tr.target; t.track_axis = 'TRACK_NEGATIVE_Z'; t.up_axis = 'UP_Y'
-    area((-4, -6, 6), 900, 5)            # key
-    area((5, -4, 2), 350, 4, (1, 0.95, 0.9))  # fill
-    area((0, 4, 6), 900, 3)              # rim
-    area((0, -6, -3), 150, 6)            # bounce
+    area((-4, -6, 6), 450, 5)            # key
+    area((5, -4, 2), 160, 4, (1, 0.95, 0.9))  # fill
+    area((0, 4, 6), 600, 3)              # rim
+    area((0, -6, -3), 60, 6)            # bounce
 
 
 def render(name):
@@ -183,7 +189,7 @@ def render(name):
 def concept_hero():
     """1. 셰프 모자 쓴 커다란 노란 젤리 큐브 (클로즈업)"""
     reset(); world_bg((1.0, 0.55, 0.35), (0.85, 0.12, 0.18))
-    c = bevel_cube((0, 0, -0.35), 2.6, (6, 0, -12), grad_mat('y', *YEL)); face(c, 2.6); chef_hat(c, 2.6)
+    c = bevel_cube((0, 0, -0.55), 3.1, (0, 0, 0), grad_mat('y', *YEL)); face(c, 3.1); chef_hat(c, 3.1); spin(c, (4, 0, -10))
     bevel_cube((-1.9, -0.6, 1.4), 0.7, (20, 10, 30), grad_mat('g', *GRN))
     bevel_cube((1.95, -0.4, 1.1), 0.6, (-15, 20, -20), grad_mat('b', *BLU))
     bevel_cube((1.7, -0.8, -1.9), 0.55, (10, -25, 15), grad_mat('p', *PNK))
@@ -203,9 +209,9 @@ def concept_pot():
     for x in (-2.25, 2.25):
         bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.11, location=(x, 0, -1.2), rotation=(math.radians(90), 0, 0))
         bpy.ops.object.shade_smooth(); bpy.context.object.data.materials.append(potm)
-    a = bevel_cube((-0.95, -0.2, 0.1), 1.35, (8, 10, -18), grad_mat('y', *YEL)); face(a, 1.35)
-    b = bevel_cube((0.85, -0.1, 0.35), 1.35, (-6, -8, 16), grad_mat('r', *RED)); face(b, 1.35)
-    g = bevel_cube((0.0, 0.3, 1.45), 1.25, (4, 0, 4), grad_mat('g', *GRN)); face(g, 1.25)
+    a = bevel_cube((-0.95, -0.2, 0.1), 1.35, (0, 0, 0), grad_mat('y', *YEL)); face(a, 1.35); spin(a, (8, 10, -18))
+    b = bevel_cube((0.85, -0.1, 0.35), 1.35, (0, 0, 0), grad_mat('r', *RED)); face(b, 1.35); spin(b, (-6, -8, 16))
+    g = bevel_cube((0.0, 0.3, 1.45), 1.25, (0, 0, 0), grad_mat('g', *GRN)); face(g, 1.25); spin(g, (4, 0, 4))
     bevel_cube((-1.9, -0.3, 1.7), 0.5, (30, 20, 10), grad_mat('b', *BLU))
     bevel_cube((1.9, -0.3, 1.9), 0.45, (-20, 30, 10), grad_mat('p', *PNK))
     lights_camera((0, 0, 0.0), 10, 55, 14); render('icon_pot')
@@ -227,7 +233,7 @@ def concept_board():
             local = Vector(((k - 1.5) * 1.02, (1.5 - r) * 1.02, 0.42))
             p = Vector(bd.location) + rot @ local
             bevel_cube(p, 0.92, (62, 0, -8), cm[ch])
-    h = bevel_cube((0.1, -1.2, 0.55), 1.9, (10, -6, 10), grad_mat('hp', *PNK)); face(h, 1.9)
+    h = bevel_cube((0.1, -1.2, 0.55), 1.9, (0, 0, 0), grad_mat('hp', *PNK)); face(h, 1.9); spin(h, (10, -6, 10))
     lights_camera((0, 0, -0.1), 10, 52, 10); render('icon_board')
 
 
