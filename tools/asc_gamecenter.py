@@ -145,7 +145,7 @@ for v in vers:
 for v in vers:
     code, js = call('GET', f'/v1/appStoreVersions/{v["id"]}/gameCenterAppVersion')
     if code < 300 and js.get('data'): continue
-    step('버전 Game Center 만들기', call('POST', '/v1/gameCenterAppVersions', {'data': {'type': 'gameCenterAppVersions', 'attributes': {'enabled': True}, 'relationships': {'appStoreVersion': rel('appStoreVersions', v['id'])}}}))
+    step('버전 Game Center 만들기', call('POST', '/v1/gameCenterAppVersions', {'data': {'type': 'gameCenterAppVersions', 'relationships': {'appStoreVersion': rel('appStoreVersions', v['id'])}}}))
     code, js = call('GET', f'/v1/appStoreVersions/{v["id"]}/gameCenterAppVersion'); print('  확인:', code, (js.get('data') or {}).get('attributes') if code < 300 else str(js)[:300])
 
 print('끝. 실패:', FAIL if FAIL else '없음')
