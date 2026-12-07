@@ -38,6 +38,12 @@ def step(name, res):
     code, js = res
     if code >= 300:
         msg = json.dumps(js.get('errors', js), ensure_ascii=False)[:700]
+        # 숨은 관련 오류(associatedErrors)의 코드와 설명을 모두 펼쳐서 보여 줌
+        try:
+            for e in js.get('errors', []):
+                for k, lst in ((e.get('meta') or {}).get('associatedErrors') or {}).items():
+                    for a in lst: print('      ↳', k.split('/')[-1][:8], a.get('code'), '-', a.get('detail'))
+        except Exception: pass
         print(f'  ✗ {name} ({code}) {msg}'); FAIL.append(name)
     else:
         print(f'  ✓ {name}')
