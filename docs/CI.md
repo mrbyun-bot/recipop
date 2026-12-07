@@ -35,23 +35,21 @@ Actions → **ios-testflight** → Run workflow 순서로 누릅니다.
 
 ## 2. Android (Google Play)
 
-### 2-1. 업로드 키 만들기 (처음 한 번, 맥북 터미널)
+### 2-1. 업로드 키 만들기 (처음 한 번, GitHub가 자동으로)
 
-```bash
-keytool -genkeypair -v -keystore recipop-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
-base64 -i recipop-upload.jks | pbcopy     # 클립보드에 복사됨 → ANDROID_KEYSTORE_B64 에 붙여 넣기
-```
+키와 비밀번호는 GitHub 안에서 만들어져 Secrets에 바로 저장됩니다. 화면·로그·채팅에는 나오지 않습니다.
 
-`keytool`이 없으면 Android Studio를 설치하거나 `brew install openjdk`로 설치합니다.
+1. GitHub 토큰 만들기: https://github.com/settings/personal-access-tokens/new
+   - Token name: `recipop-secrets`, Expiration: 7 days
+   - Repository access: **Only select repositories** → `recipop`
+   - Permissions → Repository permissions → **Secrets: Read and write**
+   - **Generate token**을 누르고 나온 토큰을 복사합니다(이 화면을 벗어나면 다시 볼 수 없음).
+2. https://github.com/mrbyun-bot/recipop/settings/secrets/actions/new 에서
+   - Name: `GH_SECRETS_TOKEN`, Secret: 방금 복사한 토큰 → **Add secret**
+3. https://github.com/mrbyun-bot/recipop/actions/workflows/android-keystore.yml → **Run workflow**
+   - 성공하면 `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 4개가 저장됩니다.
 
-`recipop-upload.jks` 파일과 비밀번호는 잃어버리면 업데이트를 못 하니 안전한 곳에 백업하세요. 저장소에는 올리지 않습니다.
-
-| 이름 | 내용 |
-|---|---|
-| ANDROID_KEYSTORE_B64 | 위에서 복사한 글자 |
-| ANDROID_KEYSTORE_PASSWORD | keytool에서 정한 저장소 비밀번호 |
-| ANDROID_KEY_ALIAS | `upload` |
-| ANDROID_KEY_PASSWORD | 키 비밀번호 (저장소 비밀번호와 같게 했다면 같은 값) |
+Play Console에서 **Play 앱 서명**을 쓰면(기본값), 이 업로드 키를 잃어버려도 Play Console에서 새 업로드 키로 바꿀 수 있습니다.
 
 ### 2-2. Play Console에 앱 만들기 (처음 한 번)
 
