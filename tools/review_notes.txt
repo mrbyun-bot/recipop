@@ -1,0 +1,13 @@
+Recipop is a casual cooking-themed block-puzzle game for all ages.
+
+Access: No account, login, or sign-up. Launch the app and tap the orange button on the home screen to start a day. No demo credentials needed. No user-generated content.
+
+Main features: block puzzle, recipe cooking, daily dish, in-game store (coin "+" button at the top), settings (sound, language, Game Center leaderboard and achievements).
+
+External services: Apple Game Center, RevenueCat (StoreKit purchases), Google AdMob (ads), GitHub Pages (privacy policy and support pages). No AI services.
+
+Regions: identical in all sold regions (KR, US, JP). Languages: Korean, English, Japanese. Not offered in mainland China.
+
+In-App Purchases: 3 non-consumables (starter pack, remove ads, chef pack) and 5 consumables (30-day coin pass and four coin packs). All are submitted with this version.
+
+Not in a regulated industry. No third-party protected material; all art, music, and recipes are original to this app.
