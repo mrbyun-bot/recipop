@@ -1,0 +1,29 @@
+name: ios-iap
+# App Store Connect 에 인앱 상품 8개를 만든다 (tools/asc_iap.py). 이미 있는 상품은 이름·가격만 다시 맞춘다.
+# 필요한 Secrets: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 (TestFlight 와 같은 값)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iap:
+    runs-on: ubuntu-latest
+    env:
+      KEY_PATH: ${{ runner.temp }}/asc.p8
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyjwt cryptography
+      - name: API 키 파일 만들기
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          BODY=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r' | sed -E 's/\\n/ /g; s/-----(BEGIN|END)[A-Z ]*-----//g' | tr -d ' \n\t')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+      - name: 인앱 상품 만들기
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+          BUNDLE_ID: com.mrbyun.recipop
+        run: python3 tools/asc_iap.py
