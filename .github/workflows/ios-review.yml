@@ -7,6 +7,10 @@ on:
         description: "심사 제출까지 하기"
         type: boolean
         default: false
+      cancel_waiting:
+        description: "이미 심사 대기 중인 제출을 먼저 취소"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -31,4 +35,5 @@ jobs:
           REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
           REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
           SUBMIT: ${{ inputs.submit && '1' || '0' }}
+          CANCEL_WAITING: ${{ inputs.cancel_waiting && '1' || '0' }}
         run: python3 tools/asc_review.py

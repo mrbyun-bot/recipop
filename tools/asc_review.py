@@ -228,21 +228,32 @@ for p in iaps:
     step(f'{nm} 심사 스크린샷', call('PATCH', f'/v1/inAppPurchaseAppStoreReviewScreenshots/{sid}', {'data': {'type': 'inAppPurchaseAppStoreReviewScreenshots', 'id': sid,
         'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(shot).hexdigest()}}}))
 
-# 제출
+# 제출 (순서: 이미 들어간 제출이 있으면 취소 → 새 묶음에 버전 먼저 → 인앱 상품 → 제출)
 if os.environ.get('SUBMIT') == '1':
     print('[심사 제출]')
-    for p in get_all(f'/v1/apps/{APP}/inAppPurchasesV2?limit=50'):
-        if p['attributes'].get('state') in ('READY_TO_SUBMIT',):
-            step(f"인앱 {p['attributes']['productId']} 함께 제출", call('POST', '/v1/inAppPurchaseSubmissions', {'data': {'type': 'inAppPurchaseSubmissions',
-                'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': p['id']}}}}}))
-        else:
-            print(f"  ! 인앱 {p['attributes']['productId']} 상태 {p['attributes'].get('state')} (제출 불가)")
+    if os.environ.get('CANCEL_WAITING') == '1':
+        for sb in get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW'):
+            step('대기 중인 제출 취소', call('PATCH', f"/v1/reviewSubmissions/{sb['id']}", {'data': {'type': 'reviewSubmissions', 'id': sb['id'], 'attributes': {'canceled': True}}}))
+        for _ in range(12):
+            if not get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,CANCELING'): break
+            time.sleep(5)
     subs = get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW')
     sub = subs[0] if subs else step('심사 제출 묶음', call('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
         'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})).get('data')
     if sub:
-        step('버전 넣기', call('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
-            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VID}}}}}))
-        step('심사 제출', call('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}}))
+        items = get_all(f"/v1/reviewSubmissions/{sub['id']}/items")
+        if not items:
+            step('버전 넣기', call('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+                'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}}, 'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VID}}}}}))
+        for p in get_all(f'/v1/apps/{APP}/inAppPurchasesV2?limit=50'):
+            if p['attributes'].get('state') in ('READY_TO_SUBMIT',):
+                step(f"인앱 {p['attributes']['productId']} 함께 제출", call('POST', '/v1/inAppPurchaseSubmissions', {'data': {'type': 'inAppPurchaseSubmissions',
+                    'relationships': {'inAppPurchaseV2': {'data': {'type': 'inAppPurchases', 'id': p['id']}}}}}))
+            else:
+                print(f"  ! 인앱 {p['attributes']['productId']} 상태 {p['attributes'].get('state')}")
+        if FAIL:
+            print('  ⚠ 실패한 항목이 있어 제출은 하지 않고 멈춥니다(묶음은 그대로 둠).')
+        else:
+            step('심사 제출', call('PATCH', f"/v1/reviewSubmissions/{sub['id']}", {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}}))
 
 print('끝. 실패:', FAIL if FAIL else '없음')
