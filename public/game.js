@@ -121,6 +121,14 @@ const SFX = {
 
 /* ---------------- 저장 ---------------- */
 function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+/* Game Center 업적 점검 (iOS 앱에서만 동작, 이미 보낸 업적은 다시 보내지 않음) */
+function gcCheck() {
+  if (!PF.gcOn() || !PF._gcIn) return;
+  const made = Object.keys(S.made).length;
+  const want = { first_dish: made >= 1, dish_10: made >= 10, dish_50: made >= 50, combo_5: !!(RUN && RUN.streak >= 5), day_10: (S.clears || 0) >= 10, cooked_1: Object.keys(S.cooked).length >= 1 };
+  S.gc = S.gc || {};
+  Object.keys(want).forEach(k => { if (want[k] && !S.gc[k]) { S.gc[k] = 1; PF.gcUnlock(k); } });
+}
 function freshSave() { return { day: 1, stars: {}, coins: 200, made: {}, cooked: {}, preview: {}, boost: { clean: 1, regular: 1 }, noAds: false, allBook: false, sound: true, best: 0, hideIntro: '', clears: 0, adCoin: { d: '', n: 0 }, att: { n: 0, last: '' }, starter: false, pass: { left: 0, last: '' }, run: null }; }
 function save() { try { S.run = RUN; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
 function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; return; } } catch (e) {} S = freshSave(); RUN = null; }
@@ -386,7 +394,7 @@ function place(i, bx, by) {
     scoreFly(centers[0], pts);
     results.forEach((r, li) => {
       if (!r) { S.coins += 2 * mult; evs.push({ none: 1, center: centers[li], c: 2 * mult }); return; }
-      const isNew = !S.made[r.id]; S.made[r.id] = (S.made[r.id] || 0) + 1;
+      const isNew = !S.made[r.id]; S.made[r.id] = (S.made[r.id] || 0) + 1; gcCheck();
       let c = r.need.length * 3;
       const oi = RUN.orders.findIndex(o => o.id === r.id), tgtEl = oi >= 0 ? $('ord' + oi) : (app.classList.contains('noads') ? $('pMenu') : $('pMenu'));
       const tr = tgtEl.getBoundingClientRect();
@@ -455,6 +463,7 @@ function juiceClear(lines, clear, origin, centers) {
   else if (st >= 2) praise(T('combo', { n: st }), COMBO_C[Math.min(st - 2, COMBO_C.length - 1)], 0);
   if (n >= 2 && st >= 2) setTimeout(() => praise(T('combo', { n: st }), COMBO_C[Math.min(st - 2, COMBO_C.length - 1)], 0), 420);
   SFX.clear(n, st); PF.clearHaptic(n, st); shakeBoard(n, st);
+  gcCheck();
 }
 function shards(el, color, n) {
   const r = el.getBoundingClientRect(), fx = $('fx'), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -545,7 +554,7 @@ function endLevel(win) {
   const day = RUN.mode === 'day';
   if (day && win) {
     const st = calcStars(), d = RUN.day, first = !S.stars[d], reward = 20 + d * 4 + st * 10;
-    S.stars[d] = Math.max(S.stars[d] || 0, st); S.coins += reward; S.clears++;
+    S.stars[d] = Math.max(S.stars[d] || 0, st); S.coins += reward; S.clears++; gcCheck();
     const nextDay = d + 1, stageUp = stageOfDay(nextDay) > stageOfDay(d) && first;
     if (S.day === d) S.day = nextDay;
     SFX.win(); PF.haptic([30, 30, 30, 30, 80]);
@@ -567,7 +576,7 @@ function endLevel(win) {
     $('resBody').innerHTML = '<h2>' + T('dayOver') + '</h2><p class="note">' + T('retryNote') + '</p><div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rRetry">' + T('retryDay', { n: d }) + '</button></div>';
     open('resM'); $('rHome').onclick = () => { close('resM'); renderHome(); }; $('rRetry').onclick = () => { close('resM'); levelScreen(); };
   } else {
-    const sc = RUN.score, nb = sc > S.best; if (nb) S.best = sc; const reward = Math.floor(sc / 20); S.coins += reward; RUN = null; save(); SFX[nb ? 'win' : 'lose']();
+    const sc = RUN.score, nb = sc > S.best; if (nb) S.best = sc; PF.gcSubmit(sc); const reward = Math.floor(sc / 20); S.coins += reward; RUN = null; save(); SFX[nb ? 'win' : 'lose']();
     $('resBody').innerHTML = '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('endless') + '</span><h2>' + (nb ? T('newBest') : T('gameOver')) + '</h2><div class="goal">' + T('pts', { a: sc.toLocaleString(), b: S.best.toLocaleString() }) + '</div>' +
       '<div class="reward"><svg><use href="#i-coin"/></svg>+' + reward + '</div><div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rRetry">' + T('retry') + '</button></div>';
     open('resM'); $('rHome').onclick = () => { close('resM'); renderHome(); }; $('rRetry').onclick = () => { close('resM'); newRun('endless'); save(); enterPlay(); };
@@ -710,7 +719,7 @@ function toggleTimer() {
 }
 function finishCook() {
   stopTimer(); PF.keepAwake(false); close('cook');
-  const first = !S.cooked[CK.id]; S.cooked[CK.id] = 1; if (first) S.coins += 100; save(); coinsUI();
+  const first = !S.cooked[CK.id]; S.cooked[CK.id] = 1; gcCheck(); if (first) S.coins += 100; save(); coinsUI();
   $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(R(CK.id).art, 9) + '</div><h2 style="text-align:center">' + T('cookDone', { n: R(CK.id).n }) + '</h2><p class="note" style="font-size:13px">' + (first ? T('cookFirst') : T('cookAgain')) + '</p><button class="cta green" type="button" data-close="offerM">' + T('enjoy') + '</button>';
   open('offerM'); if (first) SFX.coin();
 }
@@ -782,6 +791,7 @@ function openMenu() {
     '<button class="cta alt" type="button" id="mSnd">' + T('sound') + ' · ' + (S.sound ? T('on') : T('off')) + '</button>' +
     '<button class="cta alt" type="button" id="mMus">' + T('music') + ' · ' + (S.music !== false ? T('on') : T('off')) + '</button>' +
     '<button class="cta alt" type="button" id="mVib">' + T('vibe') + ' · ' + (S.vibe !== false ? T('on') : T('off')) + '</button>' +
+    (PF.gcOn() ? '<button class="cta alt" type="button" id="mGcB">' + T('gcBoard') + '</button><button class="cta alt" type="button" id="mGcA">' + T('gcAch') + '</button>' : '') +
     '<button class="cta alt" type="button" id="mLog">' + T('sendLog') + '</button>' +
     '<span class="mlabel">' + T('lang') + '</span>' + seg(Object.entries(L.LANGS), L.LANG, 'lang') +
     '<span class="mlabel">' + T('food') + '</span>' + seg(Object.keys(L.PACKS_N).map(k => [k, L.PACKS_N[k][L.LANG]]), L.PACK, 'pack') +
@@ -790,6 +800,7 @@ function openMenu() {
   $('mSnd').onclick = () => { S.sound = !S.sound; save(); $('mSnd').textContent = T('sound') + ' · ' + (S.sound ? T('on') : T('off')); };
   $('mMus').onclick = () => { S.music = S.music === false; save(); $('mMus').textContent = T('music') + ' · ' + (S.music !== false ? T('on') : T('off')); BGM.sync(); };
   $('mVib').onclick = () => { S.vibe = S.vibe === false; PF.vibeOff = S.vibe === false; save(); $('mVib').textContent = T('vibe') + ' · ' + (S.vibe !== false ? T('on') : T('off')); PF.haptic(20); };
+  if ($('mGcB')) { $('mGcB').onclick = () => PF.gcShowBoard().then(ok => { if (!ok) toast(T('gcOff')); }); $('mGcA').onclick = () => PF.gcShowAch().then(ok => { if (!ok) toast(T('gcOff')); }); }
   $('mLog').onclick = () => LOG.share().then(r => toast(r === 'fail' ? T('logFail') : T('logDone')));
   $('menuBody').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang !== L.LANG) { save(); L.set(b.dataset.lang, null); } });
   $('menuBody').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { if (b.dataset.pack !== L.PACK) { save(); L.set(null, b.dataset.pack); } });
@@ -866,3 +877,6 @@ function shakeBoard(lines, combo) {
   f.style.setProperty('--sh', a + 'px'); f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
   setTimeout(() => f.classList.remove('shake'), 420);
 }
+
+/* 앱이 준비되면 Game Center 에 로그인하고, 지난 최고 점수와 업적을 한 번 맞춰 둠 */
+PF.ready(() => { PF.gcSignIn().then(ok => { if (ok) { if (S.best) PF.gcSubmit(S.best); gcCheck(); } }); });

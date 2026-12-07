@@ -90,6 +90,15 @@
       this.haptic(extra.length ? base.concat([40], extra) : base);
     },
 
+    /* ---------- Game Center (iOS 앱에서만, 그 밖에는 아무 일도 안 함) ---------- */
+    gcOn() { return isNative() && !!P().GameCenter; },
+    GC_BOARD: 'recipop.best',
+    async gcSignIn() { if (!this.gcOn()) return false; try { const r = await P().GameCenter.signIn(); this._gcIn = !!(r && r.ok); return this._gcIn; } catch (e) { return false; } },
+    async gcSubmit(score) { if (!this.gcOn() || !score) return; try { await P().GameCenter.submitScore({ leaderboardID: this.GC_BOARD, score: Math.floor(score) }); } catch (e) {} },
+    async gcUnlock(key) { if (!this.gcOn()) return; try { await P().GameCenter.unlockAchievement({ achievementID: 'recipop.' + key }); } catch (e) {} },
+    async gcShowBoard() { if (!this.gcOn()) return false; try { const r = await P().GameCenter.showLeaderboard({ leaderboardID: this.GC_BOARD }); return !!(r && r.ok); } catch (e) { return false; } },
+    async gcShowAch() { if (!this.gcOn()) return false; try { const r = await P().GameCenter.showAchievements(); return !!(r && r.ok); } catch (e) { return false; } },
+
     /* ---------- 요리 타이머 알림 (화면이 꺼져도 울림) ---------- */
     async scheduleTimer(sec, dishName) {
       if (!isNative() || !P().LocalNotifications || !sec) return;

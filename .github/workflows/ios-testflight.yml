@@ -98,6 +98,23 @@ jobs:
           perl -0pi -e 's/import UIKit/import UIKit\nimport AVFoundation/' "$AD"
           perl -0pi -e 's/(didFinishLaunchingWithOptions[^\{]*\{)/$1\n        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])\n        try? AVAudioSession.sharedInstance().setActive(true)/' "$AD"
           grep -n "AVAudioSession" "$AD"
+          # Game Center: 연결 코드를 AppDelegate.swift 뒤에 붙이고, 첫 화면 컨트롤러를 AppViewController 로 바꾸고, 권한 파일을 만든다
+          perl -0pi -e 's/import UIKit\n/import UIKit\nimport GameKit\n/' "$AD"
+          cat tools/ios/GameCenterPlugin.swift >> "$AD"
+          SB=ios/App/App/Base.lproj/Main.storyboard
+          perl -0pi -e 's/customClass="CAPBridgeViewController"(\s+customModule="Capacitor")?(\s+customModuleProvider="[^"]*")?/customClass="AppViewController" customModule="App" customModuleProvider="target"/' "$SB"
+          grep -q 'customClass="AppViewController"' "$SB" || { echo "::error::Main.storyboard 에서 CAPBridgeViewController 를 찾지 못했습니다"; cat "$SB"; exit 1; }
+          cat > ios/App/App/App.entitlements <<'ENT'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.developer.game-center</key><true/>
+          </dict>
+          </plist>
+          ENT
+          sed -i 's/^          //' ios/App/App/App.entitlements
+          plutil -lint ios/App/App/App.entitlements
           npx @capacitor/assets generate --ios --iconBackgroundColor '#1B2E42' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
 
       - name: Info.plist 채우기 (광고 앱 ID, 추적 문구, 암호화 신고)
@@ -157,6 +174,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
             MARKETING_VERSION="${{ inputs.version }}" \
             CURRENT_PROJECT_VERSION="$((100 + BUILD_NUMBER))" \

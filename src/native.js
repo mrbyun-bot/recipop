@@ -1,5 +1,5 @@
 /* 앱(Capacitor) 안에서만 동작: 글씨체를 앱에 넣고, 결제·광고·진동·알림 플러그인을 연결합니다. */
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Haptics } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { KeepAwake } from '@capacitor-community/keep-awake';
@@ -16,6 +16,7 @@ import './fonts.js';
   const ios = Capacitor.getPlatform() === 'ios', C = window.APP_CONFIG;
   C.ADS = ios ? C.ADS_IOS : C.ADS_ANDROID;
   window.NativePlugins = { Haptics, LocalNotifications, KeepAwake, AdMob, Purchases };
+  if (ios) window.NativePlugins.GameCenter = registerPlugin('GameCenter');   // Game Center: iOS 전용(직접 만든 연결 코드)
 
   const rcKey = ios ? C.REVENUECAT_IOS : C.REVENUECAT_ANDROID;
   if (rcKey) { try { await Purchases.configure({ apiKey: rcKey }); } catch (e) { console.warn('RevenueCat', e); } }
