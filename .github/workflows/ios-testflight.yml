@@ -100,7 +100,7 @@ jobs:
           grep -n "AVAudioSession" "$AD"
           # Game Center: 연결 코드를 AppDelegate.swift 뒤에 붙이고, 첫 화면 컨트롤러를 AppViewController 로 바꾸고, 권한 파일을 만든다
           perl -0pi -e 's/import UIKit\n/import UIKit\nimport GameKit\n/' "$AD"
-          cat tools/ios/GameCenterPlugin.swift >> "$AD"
+          cat tools/native/GameCenterPlugin.swift >> "$AD"
           SB=ios/App/App/Base.lproj/Main.storyboard
           perl -0pi -e 's/customClass="CAPBridgeViewController"(\s+customModule="Capacitor")?(\s+customModuleProvider="[^"]*")?/customClass="AppViewController" customModule="App" customModuleProvider="target"/' "$SB"
           grep -q 'customClass="AppViewController"' "$SB" || { echo "::error::Main.storyboard 에서 CAPBridgeViewController 를 찾지 못했습니다"; cat "$SB"; exit 1; }
