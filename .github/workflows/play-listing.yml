@@ -1,0 +1,24 @@
+name: play-listing
+# store/play/ 의 설명·아이콘·그래픽 이미지·스크린샷을 Google Play 스토어 등록 정보에 올린다 (tools/play_listing.py)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/113500805439/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-upload@recipop-ci.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+      - name: 스토어 등록 정보 올리기
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PKG: com.mrbyun.recipop
+        run: python3 tools/play_listing.py
