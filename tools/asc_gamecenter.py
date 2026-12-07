@@ -12,9 +12,9 @@ TOK = jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 1
 FAIL = []
 
 
-def call(method, path, body=None, raw=None, headers=None):
+def call(method, path, body=None, raw=None, headers=None, noauth=False):
     url = path if path.startswith('http') else API + path
-    h = {'Authorization': 'Bearer ' + TOK}
+    h = {} if noauth else {'Authorization': 'Bearer ' + TOK}
     if body is not None: h['Content-Type'] = 'application/json'
     if headers: h.update(headers)
     data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
@@ -113,7 +113,10 @@ for key, pts, ko, en, ja in ACH:
         if not LID: continue
         # 그림 (이미 올라가 있으면 건너뜀)
         code, im = call('GET', f'/v1/gameCenterAchievementLocalizations/{LID}/gameCenterAchievementImage')
-        if code < 300 and im.get('data'): continue
+        if code < 300 and im.get('data'):
+            st = ((im['data'].get('attributes') or {}).get('assetDeliveryState') or {}).get('state')
+            if st == 'COMPLETE': continue
+            call('DELETE', f'/v1/gameCenterAchievementImages/{im["data"]["id"]}')   # 올리다 만 것은 지우고 다시
         path = f'tools/gc_icons/{key}.png'; blob = open(path, 'rb').read()
         js = step(f'  그림 예약 {key} {loc}', call('POST', '/v1/gameCenterAchievementImages', {'data': {'type': 'gameCenterAchievementImages', 'attributes': {
             'fileName': f'{key}.png', 'fileSize': len(blob)}, 'relationships': {'gameCenterAchievementLocalization': rel('gameCenterAchievementLocalizations', LID)}}}))
@@ -121,10 +124,10 @@ for key, pts, ko, en, ja in ACH:
         iid = js['data']['id']
         for op in js['data']['attributes'].get('uploadOperations', []):
             hdr = {h['name']: h['value'] for h in op.get('requestHeaders', [])}
-            c, _ = call(op['method'], op['url'], raw=blob[op['offset']:op['offset'] + op['length']], headers=hdr)
-            if c >= 300: print('  ✗ 그림 올리기', c); FAIL.append('upload ' + key)
+            c, r = call(op['method'], op['url'], raw=blob[op['offset']:op['offset'] + op['length']], headers=hdr, noauth=True)
+            if c >= 300: print('  ✗ 그림 올리기', c, str(r)[:200]); FAIL.append('upload ' + key)
         step(f'  그림 확정 {key} {loc}', call('PATCH', f'/v1/gameCenterAchievementImages/{iid}', {'data': {'type': 'gameCenterAchievementImages', 'id': iid, 'attributes': {
-            'uploaded': True, 'sourceFileChecksum': hashlib.md5(blob).hexdigest()}}}))
+            'uploaded': True}}}))
 
 print('[버전에 Game Center 켜기]')
 vers = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[appStoreState]=PREPARE_FOR_SUBMISSION')
