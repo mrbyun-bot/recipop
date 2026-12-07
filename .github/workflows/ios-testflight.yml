@@ -101,7 +101,11 @@ jobs:
           # Game Center: 연결 코드를 AppDelegate.swift 뒤에 붙이고, 첫 화면 컨트롤러를 AppViewController 로 바꾸고, 권한 파일을 만든다
           perl -0pi -e 's/import UIKit\n/import UIKit\nimport GameKit\n/' "$AD"
           cat tools/native/GameCenterPlugin.swift >> "$AD"
-          SB=ios/App/App/Base.lproj/Main.storyboard
+          echo "== iOS 틀 구조 =="; find ios/App/App -maxdepth 2 -not -path '*/public/*' | sort | head -60
+          SB=$(find ios/App/App -name '*.storyboard' | head -1); echo "storyboard: $SB"
+          echo "== AppDelegate.swift 앞부분 =="; head -30 "$AD"
+          ls ios/App/App/SceneDelegate.swift 2>/dev/null && { echo "== SceneDelegate =="; cat ios/App/App/SceneDelegate.swift; }
+          grep -n -i -A12 "UIApplicationSceneManifest" ios/App/App/Info.plist | head -30
           perl -0pi -e 's/customClass="CAPBridgeViewController"(\s+customModule="Capacitor")?(\s+customModuleProvider="[^"]*")?/customClass="AppViewController" customModule="App" customModuleProvider="target"/' "$SB"
           grep -q 'customClass="AppViewController"' "$SB" || { echo "::error::Main.storyboard 에서 CAPBridgeViewController 를 찾지 못했습니다"; cat "$SB"; exit 1; }
           cat > ios/App/App/App.entitlements <<'ENT'
