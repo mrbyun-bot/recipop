@@ -1,0 +1,34 @@
+name: ios-review
+# App Store 심사 준비(설명·스크린샷·가격·빌드 연결)와 제출 (tools/asc_review.py)
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "심사 제출까지 하기"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography
+      - name: API 키 파일 만들기
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          BODY=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r' | sed -E 's/\\n/ /g; s/-----(BEGIN|END)[A-Z ]*-----//g' | tr -d ' \n\t')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > /tmp/asc.p8
+      - name: 심사 준비
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: /tmp/asc.p8
+          REVIEW_FIRST: ${{ secrets.REVIEW_FIRST }}
+          REVIEW_LAST: ${{ secrets.REVIEW_LAST }}
+          REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
+          REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+          SUBMIT: ${{ inputs.submit && '1' || '0' }}
+        run: python3 tools/asc_review.py
