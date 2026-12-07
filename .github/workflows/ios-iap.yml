@@ -9,7 +9,7 @@ jobs:
   iap:
     runs-on: ubuntu-latest
     env:
-      KEY_PATH: ${{ runner.temp }}/asc.p8
+      KEY_PATH: /tmp/asc.p8
     steps:
       - uses: actions/checkout@v4
       - run: pip install pyjwt cryptography
@@ -24,6 +24,6 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_PATH: ${{ runner.temp }}/asc.p8
+          ASC_KEY_PATH: /tmp/asc.p8
           BUNDLE_ID: com.mrbyun.recipop
         run: python3 tools/asc_iap.py
