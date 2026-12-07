@@ -14,6 +14,8 @@ PNK = ((1.0, 0.45, 0.75), (0.85, 0.12, 0.50))
 
 
 def reset():
+    global BLACK, WHITE, CHEEK
+    BLACK = WHITE = CHEEK = None
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
