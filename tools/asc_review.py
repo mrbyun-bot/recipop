@@ -67,6 +67,9 @@ PLAYDIR = {'ko': 'ko-KR', 'en-US': 'en-US', 'ja': 'ja-JP'}
 app = get_all(f'/v1/apps?filter[bundleId]={BUNDLE}')[0]; APP = app['id']
 print('앱', APP, app['attributes'].get('primaryLocale'))
 
+# 콘텐츠 권한: 제3자 콘텐츠 사용 안 함 (사용자가 직접 확인해 답함)
+step('콘텐츠 권한 선언(제3자 콘텐츠 사용 안 함)', call('PATCH', f'/v1/apps/{APP}', {'data': {'type': 'apps', 'id': APP, 'attributes': {'contentRightsDeclaration': 'DOES_NOT_USE_THIRD_PARTY_CONTENT'}}}))
+
 # 앱 정보 (편집 가능한 것)
 print('[앱 정보]')
 infos = get_all(f'/v1/apps/{APP}/appInfos')
