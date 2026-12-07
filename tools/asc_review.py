@@ -84,7 +84,7 @@ for loc, t in TXT.items():
     if loc in have:
         step(f'앱 정보 {loc}', call('PATCH', f"/v1/appInfoLocalizations/{have[loc]['id']}", {'data': {'type': 'appInfoLocalizations', 'id': have[loc]['id'], 'attributes': attrs}}))
     else:
-        nm = {'ko': 'Recipop', 'en-US': 'Recipop', 'ja': 'Recipop'}[loc]
+        nm = {'ko': 'Recipop', 'en-US': 'Recipop: Block Puzzle Kitchen', 'ja': 'Recipop'}[loc]
         step(f'앱 정보 {loc} 추가', call('POST', '/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(attrs, locale=loc, name=nm),
             'relationships': {'appInfo': {'data': {'type': 'appInfos', 'id': IID}}}}}))
 
@@ -93,25 +93,20 @@ print('[연령 등급]')
 code, js = call('GET', f'/v1/appInfos/{IID}/ageRatingDeclaration')
 if code < 300 and js.get('data'):
     AR = js['data']['id']; cur = js['data']['attributes']
-    want = {}
-    for k, v in cur.items():
-        if isinstance(v, bool): want[k] = False
-        elif isinstance(v, str) and k not in ('kidsAgeBand', 'ageRatingOverride', 'koreaAgeRatingOverride', 'koreaRatingOverride', 'ageRatingOverrideV2'):
-            want[k] = 'NONE'
-        elif v is None and k not in ('kidsAgeBand', 'ageRatingOverride', 'koreaAgeRatingOverride', 'koreaRatingOverride', 'ageRatingOverrideV2'):
-            want[k] = 'NONE' if k[0].islower() and not k.startswith('is') else None
-    want = {k: v for k, v in want.items() if v is not None}
-    print('  항목:', sorted(cur.keys()))
-    c2, j2 = call('PATCH', f'/v1/ageRatingDeclarations/{AR}', {'data': {'type': 'ageRatingDeclarations', 'id': AR, 'attributes': want}})
-    if c2 >= 300:  # 문자열이 아닌 항목이 섞였으면 불리언만 다시
-        print('  첫 시도 실패, 다시:', json.dumps(j2.get('errors', j2), ensure_ascii=False)[:500])
-        bad = set()
-        for e in j2.get('errors', []):
-            p = (e.get('source') or {}).get('pointer', '')
-            bad.add(p.split('/')[-1])
-        want = {k: v for k, v in want.items() if k not in bad}
+    SKIP = {'kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'gracRatingClassificationNumber', 'developerAgeRatingInfoUrl'}
+    BOOL_TRUE = {'advertising'}   # 앱에 광고가 있음
+    want = {k: (k in BOOL_TRUE) if isinstance(v, bool) else 'NONE' for k, v in cur.items() if k not in SKIP}
+    for _ in range(4):
         c2, j2 = call('PATCH', f'/v1/ageRatingDeclarations/{AR}', {'data': {'type': 'ageRatingDeclarations', 'id': AR, 'attributes': want}})
-    step('연령 등급 (폭력·도박 등 없음)', (c2, j2))
+        if c2 < 300: break
+        changed = False
+        for e in j2.get('errors', []):
+            k = (e.get('source') or {}).get('pointer', '').split('/')[-1]; d = e.get('detail', '')
+            if k in want and 'Expected a BOOLEAN' in d: want[k] = k in BOOL_TRUE; changed = True
+            elif k in want and 'Expected a STRING' in d: want[k] = 'NONE'; changed = True
+            elif k in want: want.pop(k); changed = True
+        if not changed: break
+    step('연령 등급 (광고 있음, 폭력·도박 등 없음)', (c2, j2))
 else:
     print('  연령 등급 조회 실패', code, str(js)[:300]); FAIL.append('연령 등급')
 
