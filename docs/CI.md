@@ -60,11 +60,14 @@ Play Console에서 **Play 앱 서명**을 쓰면(기본값), 이 업로드 키�
 3. Play Console → 테스트 → 내부 테스트 → 새 버전 만들기에 그 .aab를 **손으로 한 번** 올립니다. 첫 업로드는 꼭 손으로 해야 합니다.
 4. 이제 인앱 상품을 만들 수 있습니다(수익 창출 → 인앱 상품).
 
-### 2-3. 다음부터 자동 업로드 (선택)
+### 2-3. 자동 업로드 (설정 끝남)
 
-Play Console → 설정 → API 액세스에서 서비스 계정을 만들고, JSON 내용 전체를 `PLAY_SERVICE_ACCOUNT_JSON`에 넣습니다.
+비밀 값 없이 동작합니다. GitHub가 실행마다 주는 1회용 신분증으로 Google Cloud 프로젝트 `recipop-ci`의
+서비스 계정 `play-upload`를 잠깐 빌려 씁니다. 이 저장소(mrbyun-bot/recipop)에서만 빌릴 수 있고,
+Play Console에서는 Recipop의 '테스트 트랙으로 출시' 권한만 있습니다(프로덕션 출시 불가).
 
-그 뒤에는 workflow에서 `upload`를 켜면 내부 테스트에 바로 올라갑니다.
+Actions → **android-play** → Run workflow → `track`(기본 alpha = 비공개 테스트)을 고르고 실행하면
+빌드 후 그 트랙에 **초안**으로 올라갑니다. 심사 전송은 Play Console → 게시 개요에서 직접 누릅니다.
 
 ## 3. 광고 (AdMob)
 

@@ -8,7 +8,8 @@
 #   ANDROID_KEY_PASSWORD       키 비밀번호
 #   (real_ads 때) ADMOB_ANDROID_APP_ID, ADMOB_ANDROID_BANNER, ADMOB_ANDROID_INTERSTITIAL, ADMOB_ANDROID_REWARDED
 #   (선택) RC_ANDROID_KEY            RevenueCat Android 공개 키(goog_...)
-#   (선택) PLAY_SERVICE_ACCOUNT_JSON Play Console 서비스 계정 JSON 전체 → 있으면 내부 테스트에 자동 업로드
+# Google Play 업로드는 비밀 값 없이 한다: GitHub가 주는 1회용 신분증(OIDC)으로
+#   Google Cloud 프로젝트 recipop-ci 의 서비스 계정 play-upload 를 잠깐 빌려 쓴다(이 저장소에서만 가능).
 name: android-play
 
 on:
@@ -23,12 +24,18 @@ on:
         type: string
         default: "1.0.0"
       upload:
-        description: "Google Play 내부 테스트에 올리기 (첫 번째 .aab 는 Play Console 에서 손으로 올려야 함)"
+        description: "Google Play에 올리기 (초안으로 올라감 — 심사 전송은 Play Console에서 직접)"
         type: boolean
-        default: false
+        default: true
+      track:
+        description: "올릴 트랙"
+        type: choice
+        options: [alpha, internal]
+        default: alpha
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: android-play
@@ -163,15 +170,40 @@ jobs:
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 14
 
-      - name: Google Play 내부 테스트에 올리기
+      - name: Google 로그인 (키 없이, 이 저장소 전용)
         if: ${{ inputs.upload }}
-        uses: r0adkll/upload-google-play@v1
+        id: gauth
+        uses: google-github-actions/auth@v2
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.mrbyun.recipop
-          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
-          track: internal
-          status: completed
+          workload_identity_provider: projects/113500805439/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-upload@recipop-ci.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Google Play에 올리기 (${{ inputs.track }} 트랙 초안)
+        if: ${{ inputs.upload }}
+        env:
+          TOKEN: ${{ steps.gauth.outputs.access_token }}
+          TRACK: ${{ inputs.track }}
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          PKG=com.mrbyun.recipop
+          API=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PKG
+          AUTH="Authorization: Bearer $TOKEN"
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          EDIT=$(curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits" | jq -r .id)
+          echo "edit 열기 완료"
+          VC=$(curl -sS --fail-with-body -X POST -H "$AUTH" -H "Content-Type: application/octet-stream" \
+            --data-binary @"$AAB" \
+            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/$PKG/edits/$EDIT/bundles?uploadType=media" | jq -r .versionCode)
+          echo "올린 버전 코드: $VC"
+          jq -n --arg t "$TRACK" --arg n "$VER ($VC)" --arg vc "$VC" \
+            '{track:$t, releases:[{name:$n, versionCodes:[$vc], status:"draft"}]}' > track.json
+          curl -sS --fail-with-body -X PUT -H "$AUTH" -H "Content-Type: application/json" \
+            --data @track.json "$API/edits/$EDIT/tracks/$TRACK" > /dev/null
+          curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits/$EDIT:commit?changesNotSentForReview=true" > /dev/null
+          echo "::notice::$TRACK 트랙에 $VER ($VC) 초안을 올렸습니다. Play Console > 게시 개요에서 검토를 위해 전송하세요."
 
       - name: 정리
         if: always()
