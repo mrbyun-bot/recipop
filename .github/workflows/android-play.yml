@@ -54,6 +54,24 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # 받아 둔 라이브러리를 다음 빌드에 다시 쓰기(다운로드 줄이기)
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Maven Central 대신 구글 미러 쓰기 (429 Too Many Requests 방지)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'G'
+          def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def swap = { repos ->
+            repos.all { r ->
+              if (r instanceof MavenArtifactRepository && r.url.toString().contains('repo.maven.apache.org')) { r.url = MIRROR }
+            }
+          }
+          beforeSettings { s -> swap(s.pluginManagement.repositories); swap(s.dependencyResolutionManagement.repositories) }
+          allprojects { swap(buildscript.repositories); swap(repositories) }
+          G
+          cat ~/.gradle/init.d/mirror.gradle
+
       - name: 비밀 값 확인
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -122,11 +140,16 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew --no-daemon bundleRelease \
-            -Pandroid.injected.signing.store.file="$KEYSTORE" \
-            -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
-            -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+          # 내려받기가 일시적으로 막히면 최대 3번 다시 시도
+          for i in 1 2 3; do
+            if ./gradlew --no-daemon bundleRelease \
+              -Pandroid.injected.signing.store.file="$KEYSTORE" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"; then break; fi
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "::warning::빌드 실패 $i 번째, 60초 뒤 다시 시도"; sleep 60
+          done
           ls -la app/build/outputs/bundle/release/
 
       - name: .aab 내려받기용으로 남기기 (Actions 실행 화면 아래 Artifacts)
