@@ -113,7 +113,6 @@ jobs:
           </dict>
           </plist>
           ENT
-          sed -i 's/^          //' ios/App/App/App.entitlements
           plutil -lint ios/App/App/App.entitlements
           npx @capacitor/assets generate --ios --iconBackgroundColor '#1B2E42' --splashBackgroundColor '#1B2E42' --splashBackgroundColorDark '#1B2E42'
 
