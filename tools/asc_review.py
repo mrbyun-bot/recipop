@@ -139,6 +139,14 @@ else:
 
 # 버전
 print('[버전]')
+if os.environ.get('CANCEL_WAITING') == '1':   # 이미 심사 대기 중인 제출을 취소해 버전을 다시 편집 가능하게
+    for sb in get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW'):
+        step('대기 중인 제출 취소', call('PATCH', f"/v1/reviewSubmissions/{sb['id']}", {'data': {'type': 'reviewSubmissions', 'id': sb['id'], 'attributes': {'canceled': True}}}))
+    for _ in range(18):
+        st = [v['attributes']['appStoreState'] for v in get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')]
+        print('  버전 상태', st)
+        if any(x in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED') for x in st): break
+        time.sleep(10)
 vers = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')
 ver = next((v for v in vers if v['attributes']['appStoreState'] in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')), None)
 if not ver:
@@ -231,12 +239,6 @@ for p in iaps:
 # 제출 (순서: 이미 들어간 제출이 있으면 취소 → 새 묶음에 버전 먼저 → 인앱 상품 → 제출)
 if os.environ.get('SUBMIT') == '1':
     print('[심사 제출]')
-    if os.environ.get('CANCEL_WAITING') == '1':
-        for sb in get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW'):
-            step('대기 중인 제출 취소', call('PATCH', f"/v1/reviewSubmissions/{sb['id']}", {'data': {'type': 'reviewSubmissions', 'id': sb['id'], 'attributes': {'canceled': True}}}))
-        for _ in range(12):
-            if not get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,CANCELING'): break
-            time.sleep(5)
     subs = get_all(f'/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW')
     sub = subs[0] if subs else step('심사 제출 묶음', call('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
         'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})).get('data')
