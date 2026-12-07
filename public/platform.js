@@ -65,12 +65,15 @@
     },
 
     /* ---------- 진동(손맛) ---------- */
+    vibeOff: false,                                 // 설정에서 진동을 끄면 true
     haptic(p) {
+      if (this.vibeOff) return;
       if (isNative() && P().Haptics) { const H = P().Haptics; const ms = Array.isArray(p) ? p[0] : p; try { H.impact({ style: ms >= 50 ? 'HEAVY' : ms >= 20 ? 'MEDIUM' : 'LIGHT' }); } catch (e) {} return; }
       try { navigator.vibrate && navigator.vibrate(p); } catch (e) {}
     },
     /* 줄 터질 때: 줄 수·콤보가 클수록 세고 길게 */
     clearHaptic(lines, combo) {
+      if (this.vibeOff) return;
       if (isNative() && P().Haptics) {
         const H = P().Haptics, seq = [];
         seq.push(() => H.impact({ style: 'HEAVY' }));

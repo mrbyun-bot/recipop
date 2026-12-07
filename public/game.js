@@ -33,8 +33,9 @@ function audioUnlock() {
     const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0);
   } catch (e) {}
 }
-/* 무음 스위치가 켜져 있어도 게임 소리가 나도록 */
-try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+/* 게임 소리로 재생: 다이나믹 아일랜드·잠금화면에 'localhost' 음악 플레이어가 뜨지 않게 하고,
+   다른 앱 음악과 함께 들리게 한다 (무음 스위치를 켜면 게임 소리도 꺼짐 — 일반 게임과 같음) */
+try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
 /* 배경 음악: bgm.m4a 를 받아 끊김 없이 반복 재생 */
 const BGM = {
   buf: null, src: null, g: null, loading: false,
@@ -780,6 +781,7 @@ function openMenu() {
   $('menuBody').innerHTML = '<div class="shead"><h2>' + T('settings') + '</h2>' + X('menuM') + '</div>' +
     '<button class="cta alt" type="button" id="mSnd">' + T('sound') + ' · ' + (S.sound ? T('on') : T('off')) + '</button>' +
     '<button class="cta alt" type="button" id="mMus">' + T('music') + ' · ' + (S.music !== false ? T('on') : T('off')) + '</button>' +
+    '<button class="cta alt" type="button" id="mVib">' + T('vibe') + ' · ' + (S.vibe !== false ? T('on') : T('off')) + '</button>' +
     '<button class="cta alt" type="button" id="mLog">' + T('sendLog') + '</button>' +
     '<span class="mlabel">' + T('lang') + '</span>' + seg(Object.entries(L.LANGS), L.LANG, 'lang') +
     '<span class="mlabel">' + T('food') + '</span>' + seg(Object.keys(L.PACKS_N).map(k => [k, L.PACKS_N[k][L.LANG]]), L.PACK, 'pack') +
@@ -787,6 +789,7 @@ function openMenu() {
   open('menuM');
   $('mSnd').onclick = () => { S.sound = !S.sound; save(); $('mSnd').textContent = T('sound') + ' · ' + (S.sound ? T('on') : T('off')); };
   $('mMus').onclick = () => { S.music = S.music === false; save(); $('mMus').textContent = T('music') + ' · ' + (S.music !== false ? T('on') : T('off')); BGM.sync(); };
+  $('mVib').onclick = () => { S.vibe = S.vibe === false; PF.vibeOff = S.vibe === false; save(); $('mVib').textContent = T('vibe') + ' · ' + (S.vibe !== false ? T('on') : T('off')); PF.haptic(20); };
   $('mLog').onclick = () => LOG.share().then(r => toast(r === 'fail' ? T('logFail') : T('logDone')));
   $('menuBody').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang !== L.LANG) { save(); L.set(b.dataset.lang, null); } });
   $('menuBody').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { if (b.dataset.pack !== L.PACK) { save(); L.set(null, b.dataset.pack); } });
@@ -802,9 +805,9 @@ function intro(fromMenu) {
 
 /* 로딩 문구: 계속 바뀌는 요리 중 상태 */
 const TIPS = {
-  ko: ['냉장고 채우는 중…', '양파 써는 중…', '계란 톡 깨는 중…', '육수 우리는 중…', '프라이팬 달구는 중…', '파 송송 써는 중…', '간 보는 중…', '밥 뜸 들이는 중…', '냄비 뚜껑 찾는 중…', '레시피 넘기는 중…', '재료 줄 세우는 중…', '두부 물기 빼는 중…', '김치 숙성 확인 중…', '참기름 한 방울 떨어뜨리는 중…', '마늘 다지는 중…', '앞치마 매는 중…', '손님 맞을 준비 중…', '불 세기 맞추는 중…', '숟가락 닦는 중…', '맛있는 냄새 퍼뜨리는 중…'],
+  ko: ['냉장고 채우는 중…', '양파 써는 중…', '계란 톡 깨는 중…', '육수 우리는 중…', '프라이팬 달구는 중…', '파 송송 써는 중…', '간 보는 중…', '밥 뜸 들이는 중…', '냄비 뚜껑 찾는 중…', '레시피 넘기는 중…', '재료 줄 세우는 중…', '두부 물기 빼는 중…', '김치 숙성 확인 중…', '참기름 한 방울 떨어뜨리는 중…', '마늘 다지는 중…', '앞치마 매는 중…', '식탁 차리는 중…', '불 세기 맞추는 중…', '숟가락 닦는 중…', '맛있는 냄새 퍼뜨리는 중…'],
   en: ['Stocking the fridge…', 'Chopping onions…', 'Cracking eggs…', 'Simmering the broth…', 'Preheating the pan…', 'Slicing green onions…', 'Taste-testing…', 'Fluffing the rice…', 'Looking for the pot lid…', 'Flipping through recipes…', 'Lining up ingredients…', 'Patting the tofu dry…', 'Checking on the kimchi…', 'Adding a drop of sesame oil…', 'Mincing garlic…', 'Tying the apron…', 'Getting ready for guests…', 'Adjusting the heat…', 'Polishing spoons…', 'Spreading tasty smells…'],
-  ja: ['冷蔵庫をつめています…', '玉ねぎを切っています…', '卵を割っています…', 'だしをとっています…', 'フライパンを温めています…', 'ねぎを刻んでいます…', '味見しています…', 'ごはんを蒸らしています…', '鍋のふたを探しています…', 'レシピをめくっています…', '材料を並べています…', '豆腐の水気をきっています…', 'キムチの具合を見ています…', 'ごま油をひとたらし…', 'にんにくをみじん切り中…', 'エプロンをしめています…', 'お客さんを迎える準備中…', '火加減を調整しています…', 'スプーンをみがいています…', 'いいにおいを広げています…']
+  ja: ['冷蔵庫をつめています…', '玉ねぎを切っています…', '卵を割っています…', 'だしをとっています…', 'フライパンを温めています…', 'ねぎを刻んでいます…', '味見しています…', 'ごはんを蒸らしています…', '鍋のふたを探しています…', 'レシピをめくっています…', '材料を並べています…', '豆腐の水気をきっています…', 'キムチの具合を見ています…', 'ごま油をひとたらし…', 'にんにくをみじん切り中…', 'エプロンをしめています…', '食卓をととのえ中…', '火加減を調整しています…', 'スプーンをみがいています…', 'いいにおいを広げています…']
 };
 function tipCycle(el) {
   /* 로딩 한 번에 문구 하나: 매번 무작위, 바로 전 문구와는 겹치지 않게 */
@@ -850,7 +853,7 @@ window.addEventListener('native-back', () => {
 });
 /* 시작 */
 window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand });
-load(); staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
+load(); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
 if (S.hideIntro !== today()) intro(false);

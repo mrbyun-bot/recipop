@@ -500,4 +500,4 @@ window.RECIPES = [
 
 window.PACKS = window.PACKS || {};
 window.PACKS.KR = { ING: window.ING, STAGES: window.STAGES, RECIPES: window.RECIPES, STAGE_DAY: [1, 11, 26, 46],
-  WHO: ['옆집 대학생', '야근한 언니', '경비 아저씨', '꼬마 손님', '헬스하는 오빠', '자취 3년 차', '배고픈 고3', '캠핑 다녀온 부부', '할머니', '새벽 배송 기사님'] };
+  WHO: ['옆집 대학생', '야근한 언니', '경비 아저씨', '꼬마', '헬스하는 오빠', '자취 3년 차', '배고픈 고3', '캠핑 다녀온 부부', '할머니', '새벽 배송 기사님'] };

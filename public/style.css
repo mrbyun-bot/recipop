@@ -628,3 +628,8 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 .ql-row.pop .ql-c{animation:ldpop .34s ease-in forwards!important;opacity:1}
 .ql-row.pop .ql-c:nth-child(2){animation-delay:.04s!important}.ql-row.pop .ql-c:nth-child(3){animation-delay:.08s!important}.ql-row.pop .ql-c:nth-child(4){animation-delay:.12s!important}
 .ql-tip{margin:0}
+/* 메인: 레시피북 버튼이 냉장고 바닥(다리)에 걸리지 않게 아래 여백을 넉넉히, 화면이 낮으면 버튼을 조금 줄임 */
+#home .door{padding-bottom:30px!important}
+@media (max-height:860px){#home{--bh:50px}#home .door{gap:8px}#home .hbtns{gap:10px!important}}
+@media (max-height:760px){#home{--bh:46px}#home .hcard{padding:8px 12px!important}}
+@media (max-height:600px){#home{--bh:42px}#home .door{padding-bottom:24px!important}}
