@@ -45,7 +45,7 @@ for t in tas:
 if not chn: raise SystemExit('중국 본토 항목을 찾지 못함')
 print('중국 본토 현재 판매 여부:', chn['attributes'].get('available'))
 if chn['attributes'].get('available'):
-    c, r = call('PATCH', f'/v2/territoryAvailabilities/{chn["id"]}', {'data': {'type': 'territoryAvailabilities', 'id': chn['id'], 'attributes': {'available': False}}})
+    c, r = call('PATCH', f'/v1/territoryAvailabilities/{chn["id"]}', {'data': {'type': 'territoryAvailabilities', 'id': chn['id'], 'attributes': {'available': False}}})
     print('중국 본토 제외:', '성공' if c < 300 else f'실패 {c} {str(r)[:500]}')
 tas = get_all(f'/v2/appAvailabilities/{AV}/territoryAvailabilities?include=territory&limit=200')
 print('확인:', [(t['attributes'].get('available')) for t in tas if (t.get('relationships', {}).get('territory', {}).get('data') or {}).get('id') == 'CHN'])
