@@ -839,6 +839,15 @@ function loader() {
   const done = () => { stopTips(); LD.classList.add('out'); setTimeout(() => LD.remove(), 450); };
   setTimeout(done, 2600);
 }
+/* 안드로이드 뒤로 가기 버튼: 열린 창 닫기 → 메인으로 → 메인이면 앱 내리기 */
+window.addEventListener('native-back', () => {
+  try {
+    const m = [...document.querySelectorAll('.on[id]')].filter(e => e.classList.contains('modal') || e.id === 'cook').pop();
+    if (m) { if (m.id === 'cook') { stopTimer(); PF.keepAwake(false); } close(m.id); return; }
+    if (curScreen && curScreen !== 'home') { save(); try { hideHand(); } catch (e) {} renderHome(); return; }
+    window.dispatchEvent(new Event('native-exit'));
+  } catch (e) { LOG.err('back', e); }
+});
 /* 시작 */
 window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand });
 load(); staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }

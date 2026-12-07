@@ -6,6 +6,7 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AdMob } from '@capacitor-community/admob';
 import { Purchases } from '@revenuecat/purchases-capacitor';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { App } from '@capacitor/app';
 import './fonts.js';
 
 (async () => {
@@ -43,6 +44,11 @@ import './fonts.js';
     if (ci.isConsentFormAvailable && ci.status === 'REQUIRED') await AdMob.showConsentForm();
   } catch (e) { console.warn('AdMob', e); }
 
+  if (!ios) {
+    // 안드로이드 뒤로 가기: 게임이 처리하고, 메인에서 누르면 앱을 내림
+    App.addListener('backButton', () => window.dispatchEvent(new Event('native-back')));
+    window.addEventListener('native-exit', () => { App.minimizeApp ? App.minimizeApp() : App.exitApp(); });
+  }
   try { await SplashScreen.hide(); } catch (e) {}
   window.dispatchEvent(new Event('native-ready'));
 })();

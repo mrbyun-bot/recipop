@@ -15,6 +15,7 @@
     "@capacitor-community/admob": "latest",
     "@capacitor-community/keep-awake": "latest",
     "@capacitor/android": "latest",
+    "@capacitor/app": "latest",
     "@capacitor/core": "latest",
     "@capacitor/haptics": "latest",
     "@capacitor/ios": "latest",
