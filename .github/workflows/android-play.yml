@@ -201,8 +201,13 @@ jobs:
           jq -n --arg t "$TRACK" --arg n "$VER ($VC)" --arg vc "$VC" \
             '{track:$t, releases:[{name:$n, versionCodes:[$vc], status:"draft"}]}' > track.json
           curl -sS --fail-with-body -X PUT -H "$AUTH" -H "Content-Type: application/json" \
-            --data @track.json "$API/edits/$EDIT/tracks/$TRACK" > /dev/null
-          curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits/$EDIT:commit?changesNotSentForReview=true" > /dev/null
+            --data @track.json "$API/edits/$EDIT/tracks/$TRACK" -o put.json || { cat put.json; exit 1; }
+          echo "트랙 초안 지정 완료"
+          # 초안(draft)이라 심사로 넘어가지 않는다. 계정 설정에 따라 changesNotSentForReview 를 못 쓰면 빼고 다시 저장.
+          if ! curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits/$EDIT:commit?changesNotSentForReview=true" -o commit.json; then
+            cat commit.json
+            curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits/$EDIT:commit" -o commit.json || { cat commit.json; exit 1; }
+          fi
           echo "::notice::$TRACK 트랙에 $VER ($VC) 초안을 올렸습니다. Play Console > 게시 개요에서 검토를 위해 전송하세요."
 
       - name: 정리
