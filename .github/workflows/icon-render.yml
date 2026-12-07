@@ -1,0 +1,24 @@
+name: icon-render
+# Blender 로 아이콘 시안을 렌더해서 renders 브랜치에 올린다 (tools/icon3d.py)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender 받기
+        run: |
+          curl -sL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz -o b.tar.xz
+          tar xf b.tar.xz && mv blender-4.2.3-linux-x64 /opt/blender
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 >/dev/null
+      - name: 렌더
+        run: /opt/blender/blender -b -P tools/icon3d.py -- out 2>&1 | grep -vE "^Fra:|Sample" | tail -40
+      - name: renders 브랜치에 올리기
+        run: |
+          ls -la out
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git checkout --orphan renders && git rm -rfq . && cp out/*.png . && git add *.png
+          git commit -qm "icon renders $(date +%H%M)" && git push -f origin renders
