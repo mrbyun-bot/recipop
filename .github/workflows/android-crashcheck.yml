@@ -48,6 +48,10 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i "0,/<\/application>/s##    <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"ca-app-pub-3940256099942544~3347511713\"/>\n    </application>#" $M
           sed -i 's#<activity#<activity android:screenOrientation="portrait"#' $M
+          # 코드 줄이기(R8)를 끈다: 켜 두면 광고·알림 라이브러리가 쓰는 WorkManager 부품이 지워져 앱이 켜자마자 튕김
+          cat >> android/app/build.gradle <<'G'
+          android { buildTypes { release { minifyEnabled false; shrinkResources false } } }
+          G
           echo "----- AndroidManifest.xml -----"; cat $M
           echo "----- 플러그인 버전 -----"; npm ls --depth=0 2>/dev/null | grep -E "capacitor|revenuecat" || true
 

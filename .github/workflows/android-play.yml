@@ -124,6 +124,10 @@ jobs:
           sed -i "0,/<\/application>/s##    <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"$GAD_APP_ID\"/>\n    </application>#" $M
           sed -i 's#<activity#<activity android:screenOrientation="portrait"#' $M
           grep -n "APPLICATION_ID" $M | sed -E 's/value="[^"]+"/value="(숨김)"/'
+          # 코드 줄이기(R8)를 끈다: 켜 두면 광고·알림 라이브러리가 쓰는 WorkManager 부품이 지워져 앱이 켜자마자 튕김
+          cat >> android/app/build.gradle <<'G'
+          android { buildTypes { release { minifyEnabled false; shrinkResources false } } }
+          G
 
       - name: 서명 키 풀기
         env:
