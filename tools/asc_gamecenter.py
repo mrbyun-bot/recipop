@@ -130,12 +130,16 @@ for key, pts, ko, en, ja in ACH:
             'uploaded': True}}}))
 
 print('[버전에 Game Center 켜기]')
+gv = get_all(f'/v1/gameCenterDetails/{GCD}/gameCenterAppVersions')
+print('  버전 목록:', [(g['id'][:8], g['attributes'].get('enabled')) for g in gv])
+for g in gv:
+    if not g['attributes'].get('enabled'):
+        step('버전 Game Center 켜기', call('PATCH', f'/v1/gameCenterAppVersions/{g["id"]}', {'data': {'type': 'gameCenterAppVersions', 'id': g['id'], 'attributes': {'enabled': True}}}))
+gv = get_all(f'/v1/gameCenterDetails/{GCD}/gameCenterAppVersions')
+print('  켠 뒤:', [(g['id'][:8], g['attributes'].get('enabled')) for g in gv])
 vers = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[appStoreState]=PREPARE_FOR_SUBMISSION')
 for v in vers:
     code, js = call('GET', f'/v1/appStoreVersions/{v["id"]}/gameCenterAppVersion')
-    if code < 300 and js.get('data'):
-        gid = js['data']['id']; step('버전 Game Center 켜기', call('PATCH', f'/v1/gameCenterAppVersions/{gid}', {'data': {'type': 'gameCenterAppVersions', 'id': gid, 'attributes': {'enabled': True}}}))
-    else:
-        step('버전 Game Center 만들기', call('POST', '/v1/gameCenterAppVersions', {'data': {'type': 'gameCenterAppVersions', 'attributes': {'enabled': True}, 'relationships': {'appStoreVersion': rel('appStoreVersions', v['id'])}}}), quiet_dup=True)
+    print('  버전', v['attributes'].get('versionString'), '→ Game Center 연결:', (js.get('data') or {}).get('attributes') if code < 300 else code)
 
 print('끝. 실패:', FAIL if FAIL else '없음')
