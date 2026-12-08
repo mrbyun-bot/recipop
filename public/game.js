@@ -350,6 +350,8 @@ function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders()
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); }
 
 /* 첫 판 튜토리얼: 게임 방법을 단계별로 설명하며 보여 줌 (화면을 막고, 짚는 곳은 깜빡임) */
+/* 안내 카드·말풍선은 화면 전체가 아니라 앱 화면 폭 안에 맞춤 */
+const appBox = () => { const r = app.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width, c: r.left + r.width / 2 }; };
 function coach(steps, done) {
   if ($('coach')) return;
   let i = 0; const el = document.createElement('div'); el.id = 'coach'; document.body.appendChild(el);
@@ -359,6 +361,7 @@ function coach(steps, done) {
     const st = steps[i], last = i === steps.length - 1;
     const hs = st.hl ? st.hl().filter(Boolean) : [];
     const cy = hs.length ? hs.reduce((a, e) => { const r = e.getBoundingClientRect(); return a + r.top + r.height / 2; }, 0) / hs.length : null;
+    { const ab = appBox(); el.style.left = ab.l + 'px'; el.style.right = Math.max(0, window.innerWidth - ab.r) + 'px'; el.style.width = 'auto'; }
     el.className = (cy !== null && cy > window.innerHeight * 0.45) ? 'top' : '';
     el.innerHTML = '<div class="cbox">' + (steps.length > 1 ? '<div class="cdots">' + steps.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' : '') + '<b>' + st.t + '</b><p>' + st.d + '</p><button class="cta green" type="button" id="coNext">' + (st.btn || (last ? T('coachGo') : T('nextStep'))) + '</button></div>';
     clearHl(); hs.forEach(e => e.classList.add('coachhl'));
@@ -390,7 +393,7 @@ function tutBubble() {
   if (!b) { b = document.createElement('div'); b.id = 'tutBub'; document.body.appendChild(b); }
   b.textContent = RUN.placed === 0 ? T('tutLine1') : T('tutLine2');
   /* 조각·채워진 줄을 가리지 않도록 빈 칸 위쪽(둘째 줄 높이)에 띄움. 두 번째 문구는 몇 초 뒤 사라짐 */
-  const g = cells[N + 1].getBoundingClientRect(); b.style.top = g.top + 'px';
+  const g = cells[N + 1].getBoundingClientRect(); b.style.top = g.top + 'px'; { const ab = appBox(); b.style.left = ab.c + 'px'; b.style.width = Math.min(ab.w * 0.9, 340) + 'px'; }
   if (RUN.placed > 0 && !RUN.bubT) RUN.bubT = setTimeout(() => { const x = $('tutBub'); if (x) x.remove(); if (RUN) RUN.bubOff = 1; }, 6000);
   if (RUN.bubOff) b.remove();
 }
@@ -863,10 +866,11 @@ function nudge(el, text) {
   const r = el.getBoundingClientRect(), below = r.top < window.innerHeight * 0.55;
   b.className = below ? 'dn' : 'up';
   const hw = (b.offsetWidth || 200) / 2 + 8;
-  b.style.left = Math.max(hw, Math.min(window.innerWidth - hw, r.left + r.width / 2)) + 'px';
+  const ab = appBox();
+  b.style.left = Math.max(ab.l + hw, Math.min(ab.r - hw, r.left + r.width / 2)) + 'px';
   b.style.top = below ? (r.bottom + 12) + 'px' : (r.top - 12) + 'px';
 }
-function say(text, ms) { const o = $('sayb'); if (o) o.remove(); const b = document.createElement('div'); b.id = 'sayb'; b.textContent = text; document.body.appendChild(b); setTimeout(() => b.remove(), ms || 5000); }
+function say(text, ms) { const o = $('sayb'); if (o) o.remove(); const b = document.createElement('div'); b.id = 'sayb'; b.textContent = text; { const ab = appBox(); b.style.left = ab.c + 'px'; b.style.width = Math.min(ab.w * 0.9, 340) + 'px'; } document.body.appendChild(b); setTimeout(() => b.remove(), ms || 5000); }
 function nudgeOff() { const b = $('nudge'); if (b) b.remove(); document.querySelectorAll('.coachhl').forEach(e => e.classList.remove('coachhl')); }
 function startBookTut() {
   if (TB || S.tutDone) return;
