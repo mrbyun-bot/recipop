@@ -1,0 +1,60 @@
+# 이미 Google Play에 올라간 빌드(버전 코드)를 비공개 테스트 트랙으로 "출시"(= 구글 검토로 전송)한다.
+# 손으로만 실행한다(Actions 탭 > android-release > Run workflow). 올리기는 android-play 가 한다.
+# 인증은 android-play 와 같다: GitHub 1회용 신분증(OIDC)으로 서비스 계정 play-upload 를 잠깐 빌려 쓴다.
+name: android-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "출시할 버전 코드 (예: 112)"
+        type: string
+        required: true
+      version:
+        description: "스토어에 보이는 앱 버전(출시 이름용, 예: 1.0.0)"
+        type: string
+        default: "1.0.0"
+      track:
+        description: "트랙"
+        type: choice
+        options: [alpha, internal]
+        default: alpha
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Google 로그인 (키 없이, 이 저장소 전용)
+        id: gauth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/113500805439/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-upload@recipop-ci.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: ${{ inputs.track }} 트랙에 ${{ inputs.version_code }} 출시
+        env:
+          TOKEN: ${{ steps.gauth.outputs.access_token }}
+          TRACK: ${{ inputs.track }}
+          VC: ${{ inputs.version_code }}
+          VER: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          PKG=com.mrbyun.recipop
+          API=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$PKG
+          AUTH="Authorization: Bearer $TOKEN"
+          EDIT=$(curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits" | jq -r .id)
+          echo "현재 트랙 상태:"
+          curl -sS -H "$AUTH" "$API/edits/$EDIT/tracks/$TRACK" | jq -c '.releases[]? | {name,status,versionCodes}'
+          jq -n --arg t "$TRACK" --arg n "$VER ($VC)" --arg vc "$VC" \
+            '{track:$t, releases:[{name:$n, versionCodes:[$vc], status:"completed"}]}' > track.json
+          curl -sS --fail-with-body -X PUT -H "$AUTH" -H "Content-Type: application/json" \
+            --data @track.json "$API/edits/$EDIT/tracks/$TRACK" -o put.json || { cat put.json; exit 1; }
+          curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits/$EDIT:commit" -o commit.json || { cat commit.json; exit 1; }
+          echo "::notice::$TRACK 트랙에 $VER ($VC) 출시를 구글 검토로 보냈습니다."
