@@ -131,7 +131,7 @@ function gcCheck() {
 }
 function freshSave() { return { day: 1, stars: {}, coins: 200, made: {}, cooked: {}, preview: {}, boost: { clean: 1, regular: 1 }, noAds: false, allBook: false, sound: true, best: 0, hideIntro: '', clears: 0, adCoin: { d: '', n: 0 }, att: { n: 0, last: '' }, starter: false, pass: { left: 0, last: '' }, run: null }; }
 function save() { try { S.run = RUN; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
-function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; return; } } catch (e) {} S = freshSave(); RUN = null; }
+function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; if ((S.clears > 0 || S.coachSeen) && !S.tutDone) S.tutDone = 1; return; } } catch (e) {} S = freshSave(); RUN = null; }
 
 /* ---------------- 레벨 ---------------- */
 function stageOfDay(d) { let i = 0; window.STAGE_DAY.forEach((s, j) => { if (d >= s && j < STAGES.length) i = j; }); return i; }
@@ -170,10 +170,12 @@ const emptyGrid = () => Array.from({ length: N }, () => Array(N).fill(null));
 function newRun(mode, opts) {
   try { LOG.ev('run', { mode, day: S.day }); } catch (e) {}
   opts = opts || {};
+  const tutorial = mode === 'tutorial'; if (tutorial) mode = 'day';
   const d = S.day, cfg = mode === 'day' ? levelCfg(d) : { stage: stageOfDay(S.day), target: 0, prefill: 6, ice: 0 };
   if (opts.clean) { cfg.prefill = 0; cfg.ice = 0; }
   if (opts.regular) cfg.target = Math.max(1, cfg.target - 1);
-  RUN = { mode, day: d, stage: cfg.stage, target: cfg.target, served: 0, placed: 0, continued: 0, score: 0, streak: 0, grid: emptyGrid(), ice: {}, tray: [], orders: [], tut: mode === 'day' && d === 1 };
+  RUN = { mode, day: d, stage: cfg.stage, target: cfg.target, served: 0, placed: 0, continued: 0, score: 0, streak: 0, grid: emptyGrid(), ice: {}, tray: [], orders: [], tut: tutorial, tutorial: tutorial };
+  if (tutorial) RUN.target = 1;
   RUN.orders = [newOrder()]; if (mode === 'endless' || cfg.target > 1) RUN.orders.push(newOrder([RUN.orders[0].id]));
   if (RUN.tut) {
     const r0 = RECIPES[0], r1 = RECIPES[1], [a, b] = r0.need;
@@ -257,7 +259,7 @@ $('hEndless').onclick = () => {
   if (RUN && RUN.mode === 'day') ask(T('endQ'), T('endD', { n: RUN.day }), T('endOk')).then(ok => { if (ok) go(); }); else go();
 };
 $('hBook').onclick = () => { quickLoader(900); renderBook(); open('bookM'); };
-$('backBtn').onclick = () => { save(); hideHand(); renderHome(); toast(T('saved')); };
+$('backBtn').onclick = () => { if (RUN && RUN.tutorial) { say(T('tutStay'), 2500); return; } save(); hideHand(); renderHome(); toast(T('saved')); };
 $('hMenu').onclick = openMenu; $('pMenu').onclick = openMenu;
 
 /* 시작 전 화면 (영상의 Adventure 레벨 화면처럼) */
@@ -301,7 +303,7 @@ function enterPlay() {
 function renderTop() {
   coinsUI();
   if (RUN.mode === 'day') {
-    $('pDay').textContent = T('day', { n: RUN.day }); $('pTxt').textContent = RUN.served + ' / ' + RUN.target;
+    $('pDay').textContent = RUN.tutorial ? T('tutTag') : T('day', { n: RUN.day }); $('pTxt').textContent = RUN.served + ' / ' + RUN.target;
     $('pFill').style.width = Math.min(100, RUN.served / RUN.target * 100) + '%';
   } else { $('scoreV').textContent = RUN.score.toLocaleString(); $('bestV').textContent = Math.max(S.best, RUN.score).toLocaleString(); }
 }
@@ -446,7 +448,6 @@ function place(i, bx, by) {
     const win = RUN.mode === 'day' && RUN.served >= RUN.target;
     busy = false; save();
     playDishes(evs, () => { if (win) endLevel(true); });
-    if (RUN.tut && !RUN.coach2 && evs.some(e => e.r)) { RUN.coach2 = 1; setTimeout(() => { if (RUN && RUN.tut && !document.querySelector('.modal.on')) say(T('co6T') + ' ' + T('co6D'), 7000); }, 1500); }
     if (!win) after();
     } catch (e) { LOG.err('clear', e); busy = false; try { renderGrid(); renderTop(); after(); } catch (e2) {} }
   }, 330);
@@ -587,9 +588,10 @@ const calcStars = () => (RUN.continued ? 1 : RUN.placed / RUN.target <= 7 ? 3 : 
 function endLevel(win) {
   try { LOG.ev('end', { win, day: RUN && RUN.day, served: RUN && RUN.served, score: RUN && RUN.score }); } catch (e) {}
   hideHand(); { const tb = $('tutBub'); if (tb) tb.remove(); }
+  if (RUN.tutorial && win) { RUN = null; save(); tutToBook(); return; }
   const day = RUN.mode === 'day';
   if (day && win) {
-    const st = calcStars(), d = RUN.day, first = !S.stars[d], reward = 20 + d * 4 + st * 10, forceCook = d === 1 && !S.cookTut && !Object.keys(S.cooked).length;
+    const st = calcStars(), d = RUN.day, first = !S.stars[d], reward = 20 + d * 4 + st * 10, forceCook = false;
     S.stars[d] = Math.max(S.stars[d] || 0, st); S.coins += reward; S.clears++; gcCheck();
     const nextDay = d + 1, stageUp = stageOfDay(nextDay) > stageOfDay(d) && first;
     if (S.day === d) S.day = nextDay;
@@ -817,9 +819,31 @@ function finishCook() {
   $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(R(CK.id).art, 9) + '</div><h2 style="text-align:center">' + T('cookDone', { n: R(CK.id).n }) + '</h2><p class="note" style="font-size:13px">' + (first ? T('cookFirst') : T('cookAgain')) + '</p><button class="cta green" type="button" data-close="offerM">' + T('enjoy') + '</button>';
   open('offerM'); if (first) SFX.coin();
   if (!S.cookTut) { S.cookTut = 1; save(); }
+  if (S.tutBook && !S.tutDone) { S.tutDone = 1; S.tutBook = 0; save(); const eb = $('offerBody').querySelector('[data-close]'); if (eb) eb.addEventListener('click', () => setTimeout(tutEnd, 250)); }
 }
 /* 첫 하루를 깬 뒤: 레시피북 → 요리 카드 → 요리 시작 → 각 단계를 사용자가 직접 눌러 진짜 요리 모드를 한 번 체험 */
 let TB = null;
+/* 처음 접속: 전용 튜토리얼(조각 놓기 → 레시피북 진짜 요리 모드) 후에 본 게임 */
+function tutLaunch() {
+  if (S.tutDone) return;
+  if (S.tutBook) { startBookTut(); return; }
+  if (document.querySelector('.modal.on')) return;
+  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(RECIPES[0].art, 9) + '</div><h2 style="text-align:center">' + T('tutWelT') + '</h2><p class="note" style="font-size:13px">' + T('tutWelD') + '</p><button class="cta green" type="button" id="twGo">' + T('tutWelGo') + '</button><button class="cta alt" type="button" id="twSkip" style="width:100%;margin-top:8px;font-size:13px;padding:8px">' + T('tutSkip') + '</button>';
+  open('offerM');
+  $('twGo').onclick = () => { close('offerM'); startTutorial(); };
+  $('twSkip').onclick = () => { close('offerM'); S.tutDone = 1; save(); };
+}
+function startTutorial() { S.tutBook = 0; newRun('tutorial'); save(); enterPlay(); }
+function tutToBook() {
+  S.tutBook = 1; save();
+  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(RECIPES[0].art, 9) + '</div><h2 style="text-align:center">' + T('tutDoneT') + '</h2><p class="note" style="font-size:13px">' + T('tutDoneD') + '</p><button class="cta green" type="button" id="tdGo">' + T('tutDoneGo') + '</button>';
+  open('offerM'); SFX.win();
+  $('tdGo').onclick = () => { close('offerM'); renderHome(); setTimeout(startBookTut, 500); };
+}
+function tutEnd() {
+  $('offerBody').innerHTML = '<h2 style="text-align:center">' + T('tutEndT') + '</h2><p class="note" style="font-size:13px">' + T('tutEndD') + '</p><button class="cta green" type="button" id="teGo">' + T('tutEndGo') + '</button>';
+  open('offerM'); $('teGo').onclick = () => { close('offerM'); close('recM'); close('bookM'); renderHome(); };
+}
 function nudge(el, text) {
   if (!el) return nudgeOff();
   let b = $('nudge');
@@ -836,14 +860,13 @@ function nudge(el, text) {
 function say(text, ms) { const o = $('sayb'); if (o) o.remove(); const b = document.createElement('div'); b.id = 'sayb'; b.textContent = text; document.body.appendChild(b); setTimeout(() => b.remove(), ms || 5000); }
 function nudgeOff() { const b = $('nudge'); if (b) b.remove(); document.querySelectorAll('.coachhl').forEach(e => e.classList.remove('coachhl')); }
 function startBookTut() {
-  if (TB || S.cookTut) return;
+  if (TB || S.tutDone) return;
   const r = RECIPES[0]; S.preview[r.id] = 1;
   const on = id => $(id) && $(id).classList.contains('on');
   TB = setInterval(() => {
     try {
-      if (S.cookTut) { clearInterval(TB); TB = null; return nudgeOff(); }
+      if (S.tutDone) { clearInterval(TB); TB = null; return nudgeOff(); }
       if (curScreen === 'play' || RUN) { const o = $('nudge'); if (o) o.remove(); return; }
-      if (S.clears < 1) { if (document.querySelector('.modal.on') || $('coach')) return nudgeOff(); if (curScreen === 'level') nudge($('lvGo'), T('tuGo')); else if (curScreen === 'home') nudge($('hPlay'), T('tuPlay')); else nudgeOff(); return; }
       if (on('cook')) {
         const n = $('ckN'); if (!n) return;
         const st = CK ? CK.i : -1, last = CK && st === R(CK.id).real.steps.length - 1;
@@ -939,7 +962,7 @@ function openMenu() {
   $('menuBody').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang !== L.LANG) { save(); L.set(b.dataset.lang, null); } });
   $('menuBody').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { if (b.dataset.pack !== L.PACK) { save(); L.set(null, b.dataset.pack); } });
   $('mHow').onclick = () => { close('menuM'); intro(true); };
-  $('mReset').onclick = () => ask(T('resetQ'), T('resetD'), T('resetOk')).then(ok => { if (ok) { const h = S.hideIntro; S = freshSave(); S.hideIntro = h; RUN = null; save(); close('menuM'); renderHome(); startBookTut(); } });
+  $('mReset').onclick = () => ask(T('resetQ'), T('resetD'), T('resetOk')).then(ok => { if (ok) { const h = S.hideIntro; S = freshSave(); S.hideIntro = h; RUN = null; save(); close('menuM'); renderHome(); setTimeout(tutLaunch, 600); } });
 }
 function intro(fromMenu) {
   $('introBody').innerHTML = '<h2 style="text-align:center">' + T('howT') + '</h2><div class="steps">' + ['h1', 'h2', 'h3', 'h4', 'h5'].map((k, i) => '<div class="step"><span class="no">' + (i + 1) + '</span><div>' + T(k) + '</div></div>').join('') + '</div>' +
@@ -1001,10 +1024,10 @@ window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, s
 load(); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
-if (S.hideIntro !== today() && (S.coachSeen || S.clears > 0)) intro(false);
+if (S.hideIntro !== today() && S.tutDone) intro(false);
 /* 앱이 준비되면 Game Center 에 로그인하고, 지난 최고 점수와 업적을 한 번 맞춰 둠 */
 /* 첫 하루를 깼는데 요리 모드 체험을 못 본 경우(앱을 껐을 때 등) 한 번 다시 안내 */
-PF.ready(() => setTimeout(() => { try { if (!S.cookTut && !Object.keys(S.cooked).length && !RUN) startBookTut(); } catch (e) {} }, 2500));
+PF.ready(() => setTimeout(() => { try { if (RUN && RUN.tutorial) { RUN = null; save(); } if (!S.tutDone && !RUN) tutLaunch(); } catch (e) {} }, 2300));
 PF.ready(() => { PF.gcSignIn().then(ok => { if (ok) { if (S.best) PF.gcSubmit(S.best); gcCheck(); } }); });
 })();
 
