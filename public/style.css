@@ -688,3 +688,4 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 #nudge::after{content:"";position:absolute;left:50%;margin-left:-8px;border:8px solid transparent}
 #nudge.up::after{top:100%;border-top-color:#fff}
 #nudge.dn::after{bottom:100%;border-bottom-color:#fff}
+#sayb{position:fixed;z-index:99;left:50%;top:calc(env(safe-area-inset-top) + 120px);transform:translateX(-50%);width:min(340px,88vw);background:#fff;color:#1E2546;font-size:14px;font-weight:800;line-height:1.5;text-align:center;padding:12px 16px;border-radius:16px;box-shadow:0 4px 0 rgba(30,37,70,.2),0 10px 24px rgba(10,16,30,.35);pointer-events:none}
