@@ -633,3 +633,39 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 @media (max-height:860px){#home{--bh:50px}#home .door{gap:8px}#home .hbtns{gap:10px!important}}
 @media (max-height:760px){#home{--bh:46px}#home .hcard{padding:8px 12px!important}}
 @media (max-height:600px){#home{--bh:42px}#home .door{padding-bottom:24px!important}}
+
+/* 튜토리얼 말풍선 */
+#tutBub{position:fixed;left:50%;transform:translateX(-50%);z-index:50;width:min(86vw,340px);padding:10px 14px;border-radius:16px;background:#FFFFFF;color:#1E2546;font-size:14px;font-weight:800;line-height:1.4;text-align:center;box-shadow:0 4px 0 rgba(30,37,70,.18),0 8px 18px rgba(30,37,70,.16);pointer-events:none}
+#tutBub::before{content:"";position:absolute;left:50%;top:-7px;width:14px;height:14px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:3px}
+
+/* 캐릭터 팝이 */
+.mascot{position:relative;display:flex;justify-content:center;height:112px;margin:-2px 0 4px;overflow:visible}
+.mascot .pop{position:relative;z-index:1;width:104px;height:112px;overflow:visible}
+.pop .pb{transform-box:view-box;transform-origin:60px 122px}
+.pop .arm{transform-box:view-box}
+.pop .arm.l{transform-origin:28px 76px}
+.pop .arm.r{transform-origin:92px 76px}
+.pop.cheer .pb{animation:popjump .85s ease-in-out infinite}
+.pop.cheer .arm.l{animation:popwl .42s ease-in-out infinite alternate}
+.pop.cheer .arm.r{animation:popwr .42s ease-in-out infinite alternate}
+.pop.idle .pb{animation:popbob 2.6s ease-in-out infinite}
+@keyframes popjump{0%,100%{transform:translateY(0) scale(1.05,.94)}45%{transform:translateY(-16px) scale(.97,1.04)}}
+@keyframes popwl{from{transform:rotate(15deg)}to{transform:rotate(125deg)}}
+@keyframes popwr{from{transform:rotate(-15deg)}to{transform:rotate(-125deg)}}
+@keyframes popbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.mascot .cf{position:absolute;top:-4px;width:7px;height:11px;border-radius:2px;opacity:0;animation:cffall 1.5s ease-in infinite}
+@keyframes cffall{0%{opacity:0;transform:translateY(-6px) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translateY(112px) rotate(300deg)}}
+@media (prefers-reduced-motion:reduce){.pop .pb,.pop .arm,.mascot .cf{animation:none!important}}
+
+/* 상점: 캐릭터 꾸미기 */
+.dress{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:18px;background:var(--card);box-shadow:0 3px 0 var(--line)}
+.dpv{flex:0 0 96px;display:flex;justify-content:center;padding-top:4px}
+.dpv .pop{width:92px;height:100px;overflow:visible}
+.dparts{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.dpart b{font-size:12px;color:#8EA2B6;display:block;margin-bottom:4px}
+.dchips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 8px 5px 5px;border-radius:12px;background:var(--card2);border:2px solid var(--line);font-size:12px;font-weight:800;color:var(--ink);text-align:left}
+.chip .sw{width:18px;height:18px;border-radius:50%;border:2px solid;flex-shrink:0}
+.chip .cn{max-width:84px;line-height:1.15}
+.chip em{font-style:normal;font-size:11px;font-weight:900;color:#B07A0A;white-space:nowrap}
+.chip.on{border-color:#2DBE5E;background:#1E4A3A}.chip.on em{color:#7FE0A0}.chip em{color:#FFCB4D}

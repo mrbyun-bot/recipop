@@ -151,7 +151,7 @@ function pickShape() {
   const early = RUN.mode === 'day' && RUN.day <= 2, mid = RUN.mode === 'day' && RUN.day <= 5;
   const maxN = early ? 4 : mid ? 5 : 9;
   // 한 칸·두 칸 블록은 아주 드물게(약 1%, 2~3%)
-  const w = n => (n === 1 ? .4 : n === 2 ? .9 : n === 3 ? 12 : n === 4 ? 12 : n === 5 ? 6 : n === 6 ? 3 : 1.5);
+  const w = n => (n === 1 ? .4 : n === 2 ? .9 : n === 3 ? 12 : n === 4 ? 22 : n === 5 ? 4 : n === 6 ? 2 : 1);
   const cnt = n => SHAPES.filter(d => d.length === n).length;
   const pool = SHAPES.filter(c => c.length <= maxN);
   let tot = 0; pool.forEach(c => { tot += w(c.length) / cnt(c.length); });
@@ -191,7 +191,7 @@ function newRun(mode, opts) {
 
 /* ---------------- 화면 ---------------- */
 let curScreen = '';
-function showScreen(s) { if (curScreen && curScreen !== s) quickLoader(s === 'home' ? 900 : 1100); curScreen = s; app.classList.remove('s-home', 's-level', 's-play'); app.classList.add('s-' + s); app.classList.toggle('endless', s === 'play' && RUN && RUN.mode === 'endless'); app.classList.toggle('noads', !!S.noAds); }
+function showScreen(s) { if (curScreen && curScreen !== s) quickLoader(s === 'home' ? 900 : 1100); curScreen = s; if (s !== 'play') { const tb = $('tutBub'); if (tb) tb.remove(); } app.classList.remove('s-home', 's-level', 's-play'); app.classList.add('s-' + s); app.classList.toggle('endless', s === 'play' && RUN && RUN.mode === 'endless'); app.classList.toggle('noads', !!S.noAds); }
 function coinsUI() { document.querySelectorAll('.cv').forEach(e => { e.textContent = S.coins.toLocaleString(); }); }
 const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
 function staticTexts() {
@@ -344,9 +344,17 @@ function renderTray() {
     return '<div class="slot' + (anyFit(p) ? '' : ' nofit') + '" data-i="' + i + '">' + pieceHTML(p, sz, 2) + '</div>'; }).join('');
   document.querySelectorAll('.slot[data-i]').forEach(el => el.addEventListener('pointerdown', e => startDrag(+el.dataset.i, e, el)));
 }
-function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(renderTray); if (RUN.tut && RUN.placed === 0) { setTimeout(showHand, 450); } }
+function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(() => { renderTray(); tutBubble(); }); if (RUN.tut && RUN.placed === 0) { setTimeout(showHand, 450); } }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); }
 
+/* 튜토리얼 말풍선: 줄만 깨면 된다는 것을 알려 줌 */
+function tutBubble() {
+  let b = $('tutBub');
+  if (!RUN || !RUN.tut || !app.classList.contains('s-play')) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'tutBub'; document.body.appendChild(b); }
+  b.textContent = RUN.placed === 0 ? T('tutLine1') : T('tutLine2');
+  const g = cells[N * N - 1].getBoundingClientRect(); b.style.top = (g.bottom + 8) + 'px';
+}
 /* 튜토리얼 손가락 */
 function showHand() {
   const slot = document.querySelector('.slot[data-i="0"]'); if (!slot || !RUN || !RUN.tut || RUN.placed) return;
@@ -374,7 +382,7 @@ let busy = false;
 function place(i, bx, by) {
   const p = RUN.tray[i], placed = new Set();
   p.cells.forEach(c => { RUN.grid[by + c.y][bx + c.x] = c.k; placed.add((by + c.y) * N + bx + c.x); });
-  RUN.tray[i] = null; RUN.placed++; RUN.score += p.cells.length; hideHand();
+  RUN.tray[i] = null; RUN.placed++; RUN.score += p.cells.length; hideHand(); tutBubble();
   renderGrid(placed); SFX.place(); PF.haptic(10);
   const lines = fullLines(RUN.grid);
   try { LOG.ev('place', { day: RUN.day, mode: RUN.mode, n: p.cells.length, at: [bx, by], lines: lines.length, fill: RUN.grid.map(r => r.map(v => v ? 1 : 0).join('')).join('/') }); } catch (e) {}
@@ -550,23 +558,24 @@ function yasik(cb) {
 const calcStars = () => (RUN.continued ? 1 : RUN.placed / RUN.target <= 7 ? 3 : RUN.placed / RUN.target <= 10 ? 2 : 1);
 function endLevel(win) {
   try { LOG.ev('end', { win, day: RUN && RUN.day, served: RUN && RUN.served, score: RUN && RUN.score }); } catch (e) {}
-  hideHand();
+  hideHand(); { const tb = $('tutBub'); if (tb) tb.remove(); }
   const day = RUN.mode === 'day';
   if (day && win) {
-    const st = calcStars(), d = RUN.day, first = !S.stars[d], reward = 20 + d * 4 + st * 10;
+    const st = calcStars(), d = RUN.day, first = !S.stars[d], reward = 20 + d * 4 + st * 10, forceCook = d === 1 && !S.cookTut && !Object.keys(S.cooked).length;
     S.stars[d] = Math.max(S.stars[d] || 0, st); S.coins += reward; S.clears++; gcCheck();
     const nextDay = d + 1, stageUp = stageOfDay(nextDay) > stageOfDay(d) && first;
     if (S.day === d) S.day = nextDay;
     SFX.win(); PF.haptic([30, 30, 30, 30, 80]);
     RUN = null; save();
-    $('resBody').innerHTML = '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('day', { n: d }) + '</span><h2 style="font-size:30px">' + T('success') + '</h2><div class="bigstars">' + [1, 2, 3].map(i => STAR(i <= st)).join('') + '</div>' +
+    $('resBody').innerHTML = '<div class="mascot">' + CONFETTI + popSVG(null, 'cheer') + '</div><span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('popCheer', { n: d }) + '</span><h2 style="font-size:30px">' + T('success') + '</h2><div class="bigstars">' + [1, 2, 3].map(i => STAR(i <= st)).join('') + '</div>' +
       '<div class="reward"><svg><use href="#i-coin"/></svg>+' + reward + '</div><p class="note">' + (st === 3 ? T('starTip3') : st === 1 ? T('starTipC') : T('starTip')) + '</p>' +
       '<div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rNext">' + T('next', { n: nextDay }) + '</button></div>' +
       (!S.noAds ? '<button class="cta gold" type="button" id="rDouble" style="width:100%">' + T('double') + '</button>' : '');
     open('resM');
     const go = next => {
       close('resM');
-      const cont = () => { if (stageUp) stageUpModal(stageOfDay(nextDay), () => (next ? levelScreen() : renderHome())); else next ? levelScreen() : renderHome(); };
+      const cont0 = () => { if (stageUp) stageUpModal(stageOfDay(nextDay), () => (next ? levelScreen() : renderHome())); else next ? levelScreen() : renderHome(); };
+      const cont = () => (forceCook ? tutCook(cont0) : cont0());
       if (!S.noAds && S.clears % 2 === 0) PF.showInterstitial().then(cont); else cont();
     };
     $('rHome').onclick = () => { renderHome(); go(false); }; $('rNext').onclick = () => go(true);
@@ -658,9 +667,65 @@ function openRecipe(id) {
   else $('goCook').onclick = () => startCook(id);
 }
 
+
+/* ---------------- 캐릭터 '팝이' (하루 완료 때 신나게 뛰고, 상점에서 꾸밈) ---------------- */
+const CITEMS = [
+  { id: 'a1', part: 'apron', coin: 300, c: '#8FD3FF', c2: '#4C9FDB' },
+  { id: 'a2', part: 'apron', coin: 300, c: '#FF7A6B', c2: '#C94A3E' },
+  { id: 'a3', part: 'apron', coin: 500, c: '#FFFFFF', c2: '#E2574C', chk: 1 },
+  { id: 'a4', part: 'apron', coin: 1000, c: '#FFD45C', c2: '#C98A06' },
+  { id: 'h1', part: 'hat', coin: 400, c: '#FFFFFF', c2: '#B9C6CC' },
+  { id: 'h2', part: 'hat', coin: 400, c: '#E5484D', c2: '#A82E33' },
+  { id: 'h3', part: 'hat', coin: 1000, c: '#FFD45C', c2: '#C98A06' },
+  { id: 's1', part: 'scarf', coin: 200, c: '#E5484D', c2: '#A82E33' },
+  { id: 's2', part: 'scarf', coin: 200, c: '#5CD6B5', c2: '#2FA386' },
+  { id: 's3', part: 'scarf', coin: 400, c: '#FFD45C', c2: '#C98A06', dot: 1 }
+];
+const CPARTS = ['apron', 'hat', 'scarf'];
+const charS = () => (S.char = S.char || { own: {}, eq: { apron: '', hat: '', scarf: '' } });
+let MID = 0;
+const CONFETTI = (() => { const C = ['#FF7A5C', '#FFCB4D', '#5C8FEB', '#5CD6B5', '#A983E8', '#FF9AA8']; return Array.from({ length: 12 }, (_, i) => '<i class="cf" style="left:' + (6 + i * 7.6) + '%;background:' + C[i % C.length] + ';animation-delay:' + ((i * 0.13) % 1.1).toFixed(2) + 's"></i>').join(''); })();
+function popSVG(eq, mode) {
+  eq = eq || charS().eq; const id = 'pp' + (++MID), ci = k => CITEMS.find(x => x.id === eq[k]);
+  const ap = ci('apron'), ht = ci('hat'), sc = ci('scarf'), O = '#D99A5B';
+  let g = '<defs><clipPath id="' + id + 'c"><ellipse cx="60" cy="74" rx="35" ry="40"/></clipPath>' + (ap && ap.chk ? '<pattern id="' + id + 'k" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="' + ap.c + '"/><rect width="5" height="10" fill="' + ap.c2 + '" opacity=".6"/><rect width="10" height="5" fill="' + ap.c2 + '" opacity=".6"/></pattern>' : '') + '</defs>';
+  g += '<ellipse cx="60" cy="125" rx="30" ry="4" fill="#000" opacity=".12"/>';
+  g += '<g class="pb"><ellipse cx="46" cy="117" rx="12" ry="6" fill="#FFD2A0" stroke="' + O + '" stroke-width="2.5"/><ellipse cx="74" cy="117" rx="12" ry="6" fill="#FFD2A0" stroke="' + O + '" stroke-width="2.5"/>';
+  g += '<ellipse cx="60" cy="74" rx="35" ry="40" fill="#FFE9C7" stroke="' + O + '" stroke-width="2.5"/><ellipse cx="60" cy="92" rx="20" ry="14" fill="#FFF6E6" opacity=".85"/>';
+  g += '<g clip-path="url(#' + id + 'c)">';
+  if (ap) g += '<path d="M44 89h32l12 32H28z" fill="' + (ap.chk ? 'url(#' + id + 'k)' : ap.c) + '" stroke="' + ap.c2 + '" stroke-width="2.5" stroke-linejoin="round"/><rect x="51" y="104" width="18" height="9" rx="3" fill="none" stroke="' + ap.c2 + '" stroke-width="2.2"/>';
+  if (sc) g += '<path d="M24 82Q60 98 96 82L96 92Q60 108 24 92Z" fill="' + sc.c + '" stroke="' + sc.c2 + '" stroke-width="2.5" stroke-linejoin="round"/>' + (sc.dot ? '<circle cx="40" cy="90" r="2.3" fill="' + sc.c2 + '"/><circle cx="60" cy="96" r="2.3" fill="' + sc.c2 + '"/><circle cx="80" cy="90" r="2.3" fill="' + sc.c2 + '"/>' : '');
+  g += '</g>';
+  if (sc) g += '<path d="M78 96l9 15-10 3-4-13z" fill="' + sc.c + '" stroke="' + sc.c2 + '" stroke-width="2.5" stroke-linejoin="round"/>';
+  g += '<ellipse cx="48" cy="60" rx="4.4" ry="5.4" fill="#2B1D12"/><ellipse cx="72" cy="60" rx="4.4" ry="5.4" fill="#2B1D12"/><circle cx="49.6" cy="58" r="1.7" fill="#fff"/><circle cx="73.6" cy="58" r="1.7" fill="#fff"/>';
+  g += '<circle cx="39" cy="71" r="5" fill="#FF9AA8" opacity=".6"/><circle cx="81" cy="71" r="5" fill="#FF9AA8" opacity=".6"/>';
+  g += '<path d="M50 69q10 14 20 0z" fill="#8A2F2F" stroke="#2B1D12" stroke-width="2" stroke-linejoin="round"/><ellipse cx="60" cy="75.5" rx="5" ry="2.6" fill="#FF8FA0"/>';
+  if (!ht) g += '<path d="M54 36q6-12 12 0" stroke="' + O + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  else if (ht.id === 'h2') g += '<ellipse cx="58" cy="38" rx="29" ry="11" fill="' + ht.c + '" stroke="' + ht.c2 + '" stroke-width="2.5" transform="rotate(-8 58 38)"/><circle cx="64" cy="26" r="3.4" fill="' + ht.c2 + '"/>';
+  else g += '<g fill="' + ht.c + '" stroke="' + ht.c2 + '" stroke-width="2.5"><circle cx="45" cy="34" r="10"/><circle cx="60" cy="25" r="12.5"/><circle cx="75" cy="34" r="10"/><rect x="42" y="36" width="36" height="11" rx="4"/></g>' + (ht.id === 'h3' ? '<circle cx="60" cy="42" r="2.6" fill="#E5484D"/>' : '');
+  g += '</g>';
+  g += '<g class="arm l"><ellipse cx="22" cy="86" rx="8" ry="14" fill="#FFE9C7" stroke="' + O + '" stroke-width="2.5"/></g><g class="arm r"><ellipse cx="98" cy="86" rx="8" ry="14" fill="#FFE9C7" stroke="' + O + '" stroke-width="2.5"/></g>';
+  return '<svg class="pop ' + (mode || 'idle') + '" viewBox="0 0 120 130" aria-hidden="true">' + g + '</svg>';
+}
+function dressHTML() {
+  const cs = charS();
+  let h = '<div class="shsec">' + T('charT') + '</div><div class="dress"><div class="dpv">' + popSVG(cs.eq, 'idle') + '</div><div class="dparts">';
+  CPARTS.forEach(p => { h += '<div class="dpart"><b>' + T('part_' + p) + '</b><div class="dchips">' + CITEMS.filter(i => i.part === p).map(i => { const own = cs.own[i.id], on = cs.eq[p] === i.id;
+    return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-ci="' + i.id + '"><span class="sw" style="background:' + i.c + ';border-color:' + i.c2 + '"></span><span class="cn">' + T('ci_' + i.id) + '</span><em>' + (on ? T('wearing') : own ? T('wear') : T('coinN', { n: i.coin })) + '</em></button>'; }).join('') + '</div></div>'; });
+  return h + '</div></div>';
+}
+function dressTap(id) {
+  const it = CITEMS.find(x => x.id === id), cs = charS(), sh = $('shopM').querySelector('.sheet'), top = sh ? sh.scrollTop : 0;
+  if (!cs.own[id]) {
+    if (S.coins < it.coin) { toast(T('noCoin')); SFX.bad(); return; }
+    S.coins -= it.coin; cs.own[id] = 1; cs.eq[it.part] = id; coinsUI(); SFX.coin(); PF.haptic(15); toast(T('ci_got', { n: T('ci_' + id) }));
+  } else cs.eq[it.part] = cs.eq[it.part] === id ? '' : id;
+  save(); renderShop(); if (sh) sh.scrollTop = top;
+}
+
 /* 요리 모드 */
 let CK = null;
-function startCook(id) { quickLoader(1000); CK = { id, i: -1, left: 0, run: false, iv: null, end: false }; close('recM'); open('cook'); PF.keepAwake(true); renderCook(); }
+function startCook(id, forced, after) { quickLoader(1000); CK = { id, i: -1, left: 0, run: false, iv: null, end: false, forced: !!forced, after: after }; close('recM'); open('cook'); PF.keepAwake(true); renderCook(); }
 function stopTimer() { if (CK && CK.iv) { clearInterval(CK.iv); CK.iv = null; PF.cancelTimer(); } stopRing(); }
 /* 타이머 끝: 손을 댈 때까지 2초마다 알람(최대 1분) */
 let RING = null;
@@ -671,7 +736,7 @@ function renderCook() {
   const r = R(CK.id), x = r.real, n = x.steps.length, mmss = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   const H = window.COOKHELP, LG = L.LANG, U = H.UI[H.lang(LG)], all = x.ing.concat(x.sauce);
   CK.chk = CK.chk || {};
-  let h = '<div class="shead"><span style="font-size:17px;font-weight:900;color:#8EE3CF">' + r.n + ' · ' + T('cookMode') + '</span><button class="x" type="button" id="ckX" aria-label="close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>';
+  let h = '<div class="shead"><span style="font-size:17px;font-weight:900;color:#8EE3CF">' + r.n + ' · ' + T('cookMode') + '</span>' + (CK.forced ? '' : '<button class="x" type="button" id="ckX" aria-label="close"><svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg></button>') + '</div>';
   h += '<div class="cprog">' + Array.from({ length: n + 1 }, (_, i) => '<i class="' + (i <= CK.i + 1 ? 'on' : '') + '"></i>').join('') + '</div>';
   h += '<div class="cscroll">';
   if (CK.i < 0) {
@@ -701,7 +766,7 @@ function renderCook() {
   const keep = CK.keepScroll ? ($('cookBody').querySelector('.cscroll') || {}).scrollTop || 0 : 0; CK.keepScroll = false;
   $('cookBody').innerHTML = h;
   const sc = $('cookBody').querySelector('.cscroll'); if (sc) sc.scrollTop = keep;
-  $('ckX').onclick = () => { stopTimer(); PF.keepAwake(false); close('cook'); openRecipe(CK.id); };
+  const cx = $('ckX'); if (cx) cx.onclick = () => { stopTimer(); PF.keepAwake(false); close('cook'); openRecipe(CK.id); };
   $('ckP').onclick = () => go(-1); $('ckN').onclick = () => (last ? finishCook() : go(1));
   const t = $('ckT'); if (t) t.onclick = () => { CK.keepScroll = true; toggleTimer(); };
   $('cookBody').querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { const k = b.dataset.ck; CK.chk[k] = !CK.chk[k]; b.classList.toggle('on', !!CK.chk[k]); PF.haptic(5); });
@@ -722,6 +787,13 @@ function finishCook() {
   const first = !S.cooked[CK.id]; S.cooked[CK.id] = 1; gcCheck(); if (first) S.coins += 100; save(); coinsUI();
   $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(R(CK.id).art, 9) + '</div><h2 style="text-align:center">' + T('cookDone', { n: R(CK.id).n }) + '</h2><p class="note" style="font-size:13px">' + (first ? T('cookFirst') : T('cookAgain')) + '</p><button class="cta green" type="button" data-close="offerM">' + T('enjoy') + '</button>';
   open('offerM'); if (first) SFX.coin();
+  if (CK.forced) { S.cookTut = 1; save(); const aft = CK.after, b = $('offerBody').querySelector('[data-close]'); if (b && aft) b.addEventListener('click', () => setTimeout(aft, 200)); }
+}
+/* 첫 하루를 깬 뒤: 레시피북의 진짜 요리 모드를 한 번 체험 */
+function tutCook(after) {
+  const r = RECIPES[0];
+  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(r.art, 9) + '</div><h2 style="text-align:center">' + T('tutCookT') + '</h2><p class="note" style="font-size:13px">' + T('tutCookD', { n: r.n }) + '</p><button class="cta green" type="button" id="tcGo">' + T('tutCookGo') + '</button>';
+  open('offerM'); $('tcGo').onclick = () => { close('offerM'); startCook(r.id, true, after); };
 }
 
 /* 상점 + 가짜 결제창 + 가짜 광고 */
@@ -732,6 +804,7 @@ function renderShop() {
   const owned = it => (it.id === 'noads' && S.noAds) || (it.id === 'start' && S.starter) || (it.id === 'chef' && S.noAds && S.allBook) || (it.id === 'pass' && S.pass && S.pass.left > 0);
   const IC = { noAds: '<svg viewBox="0 0 24 24" fill="none" stroke="#1E2546" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M4 20L20 4"/></svg>', allBook: '<svg viewBox="0 0 24 24" fill="none" stroke="#1E2546" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2"/></svg>' };
   let h = '<div class="prod"><span class="ic" style="background:#FFF3CC">' + icon('coin') + '</span><span class="tx"><b>' + T('freeCoin') + '</b><span>' + T('freeCoinD', { n: S.adCoin.n }) + '</span></span><button class="buy c" type="button" id="adCoin"' + (S.adCoin.n >= 5 ? ' disabled' : '') + '>' + T('watch') + '</button></div>';
+  h += dressHTML();
   let lastSec = '';
   h += SHOP.map(it => { const o = owned(it); const head = it.sec !== lastSec ? '<div class="shsec">' + T('sec_' + it.sec) + '</div>' : ''; lastSec = it.sec;
     const ic = it.grant.pass || it.grant.starter ? icon('coin') : it.grant.coins && !it.grant.noAds ? icon('coin') : it.grant.noAds ? IC.noAds : it.grant.allBook ? IC.allBook : (it.grant.clean && it.grant.regular ? '<span style="display:flex;width:34px;height:34px"><span style="width:20px;height:34px">' + BICON.clean + '</span><span style="width:20px;height:34px;margin-left:-6px">' + BICON.regular + '</span></span>' : '<span style="display:block;width:34px;height:34px">' + (it.grant.clean ? BICON.clean : BICON.regular) + '</span>');
@@ -740,6 +813,7 @@ function renderShop() {
   h += '<button class="cta alt" type="button" id="restore">' + T('restore') + '</button>';
   $('shopList').innerHTML = h;
   $('shopList').querySelectorAll('.buy[data-id]').forEach(b => b.onclick = () => buy(SHOP.find(s => s.id === b.dataset.id), renderShop));
+  $('shopList').querySelectorAll('[data-ci]').forEach(b => b.onclick = () => dressTap(b.dataset.ci));
   $('adCoin').onclick = () => PF.showRewarded().then(ok => { if (ok) { S.adCoin.n++; grant({ coins: 50 }); renderShop(); } });
   $('restore').onclick = () => PF.restorePurchases().then(ids => { const g = {}; if (ids.includes('noads')) g.noAds = 1; if (ids.includes('chef')) { g.noAds = 1; g.allBook = 1; } if (ids.includes('start')) g.starter = 1; if (Object.keys(g).length) { grant(g); renderShop(); } else toast(T('restoreNone')); });
 }
@@ -868,6 +942,10 @@ load(); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHom
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
 if (S.hideIntro !== today()) intro(false);
+/* 앱이 준비되면 Game Center 에 로그인하고, 지난 최고 점수와 업적을 한 번 맞춰 둠 */
+/* 첫 하루를 깼는데 요리 모드 체험을 못 본 경우(앱을 껐을 때 등) 한 번 다시 안내 */
+PF.ready(() => setTimeout(() => { try { if (S.clears >= 1 && !S.cookTut && !Object.keys(S.cooked).length && !RUN && !document.querySelector('.modal.on')) tutCook(() => {}); } catch (e) {} }, 2500));
+PF.ready(() => { PF.gcSignIn().then(ok => { if (ok) { if (S.best) PF.gcSubmit(S.best); gcCheck(); } }); });
 })();
 
 /* 줄 터질 때 냉장고 흔들림: 줄 수·콤보가 클수록 세게 */
@@ -878,5 +956,3 @@ function shakeBoard(lines, combo) {
   setTimeout(() => f.classList.remove('shake'), 420);
 }
 
-/* 앱이 준비되면 Game Center 에 로그인하고, 지난 최고 점수와 업적을 한 번 맞춰 둠 */
-PF.ready(() => { PF.gcSignIn().then(ok => { if (ok) { if (S.best) PF.gcSubmit(S.best); gcCheck(); } }); });
