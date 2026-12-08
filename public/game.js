@@ -344,9 +344,33 @@ function renderTray() {
     return '<div class="slot' + (anyFit(p) ? '' : ' nofit') + '" data-i="' + i + '">' + pieceHTML(p, sz, 2) + '</div>'; }).join('');
   document.querySelectorAll('.slot[data-i]').forEach(el => el.addEventListener('pointerdown', e => startDrag(+el.dataset.i, e, el)));
 }
-function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(() => { renderTray(); tutBubble(); }); if (RUN.tut && RUN.placed === 0) { setTimeout(showHand, 450); } }
+function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(() => { renderTray(); tutBubble(); }); if (RUN.tut && RUN.placed === 0) { if (!S.coachSeen) coachIntro(() => { S.coachSeen = 1; save(); setTimeout(showHand, 300); }); else setTimeout(showHand, 450); } }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); }
 
+/* 첫 판 튜토리얼: 게임 방법을 단계별로 설명하며 보여 줌 (화면을 막고, 짚는 곳은 깜빡임) */
+function coach(steps, done) {
+  if ($('coach')) return;
+  let i = 0; const el = document.createElement('div'); el.id = 'coach'; document.body.appendChild(el);
+  const clearHl = () => document.querySelectorAll('.coachhl').forEach(e => e.classList.remove('coachhl'));
+  const end = () => { clearHl(); el.remove(); if (done) done(); };
+  const draw = () => {
+    const st = steps[i], last = i === steps.length - 1;
+    el.className = st.top ? 'top' : '';
+    el.innerHTML = '<div class="cbox">' + (steps.length > 1 ? '<div class="cdots">' + steps.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' : '') + '<b>' + st.t + '</b><p>' + st.d + '</p><button class="cta green" type="button" id="coNext">' + (st.btn || (last ? T('coachGo') : T('nextStep'))) + '</button></div>';
+    clearHl(); if (st.hl) st.hl().forEach(e => e && e.classList.add('coachhl'));
+    $('coNext').onclick = () => { SFX.pick(); if (last) end(); else { i++; draw(); } };
+  };
+  draw();
+}
+function coachIntro(done) {
+  coach([
+    { t: T('co1T'), d: T('co1D'), top: true, hl: () => Array.from(document.querySelectorAll('.slot[data-i]')) },
+    { t: T('co2T'), d: T('co2D'), top: true, hl: () => cells.slice(N * (N - 1)) },
+    { t: T('co3T'), d: T('co3D'), hl: () => [$('ord0'), $('ord1'), $('pFill') && $('pFill').parentElement] },
+    { t: T('co4T'), d: T('co4D') },
+    { t: T('co5T'), d: T('co5D'), btn: T('coachGo') }
+  ], done);
+}
 /* 튜토리얼 말풍선: 줄만 깨면 된다는 것을 알려 줌 */
 function tutBubble() {
   let b = $('tutBub');
@@ -419,6 +443,7 @@ function place(i, bx, by) {
     const win = RUN.mode === 'day' && RUN.served >= RUN.target;
     busy = false; save();
     playDishes(evs, () => { if (win) endLevel(true); });
+    if (RUN.tut && !RUN.coach2 && evs.some(e => e.r)) { RUN.coach2 = 1; setTimeout(() => { if (RUN && RUN.tut && !document.querySelector('.modal.on')) coach([{ t: T('co6T'), d: T('co6D'), btn: T('coachOk') }]); }, 1700); }
     if (!win) after();
     } catch (e) { LOG.err('clear', e); busy = false; try { renderGrid(); renderTop(); after(); } catch (e2) {} }
   }, 330);
@@ -567,7 +592,7 @@ function endLevel(win) {
     if (S.day === d) S.day = nextDay;
     SFX.win(); PF.haptic([30, 30, 30, 30, 80]);
     RUN = null; save();
-    $('resBody').innerHTML = '<div class="mascot">' + CONFETTI + popSVG(null, 'cheer') + '</div><span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('popCheer', { n: d }) + '</span><h2 style="font-size:30px">' + T('success') + '</h2><div class="bigstars">' + [1, 2, 3].map(i => STAR(i <= st)).join('') + '</div>' +
+    $('resBody').innerHTML = (POP_ON ? '<div class="mascot">' + CONFETTI + popSVG(null, 'cheer') + '</div>' : '') + '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + (POP_ON ? T('popCheer', { n: d }) : T('day', { n: d })) + '</span><h2 style="font-size:30px">' + T('success') + '</h2><div class="bigstars">' + [1, 2, 3].map(i => STAR(i <= st)).join('') + '</div>' +
       '<div class="reward"><svg><use href="#i-coin"/></svg>+' + reward + '</div><p class="note">' + (st === 3 ? T('starTip3') : st === 1 ? T('starTipC') : T('starTip')) + '</p>' +
       '<div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rNext">' + T('next', { n: nextDay }) + '</button></div>' +
       (!S.noAds ? '<button class="cta gold" type="button" id="rDouble" style="width:100%">' + T('double') + '</button>' : '');
@@ -575,7 +600,7 @@ function endLevel(win) {
     const go = next => {
       close('resM');
       const cont0 = () => { if (stageUp) stageUpModal(stageOfDay(nextDay), () => (next ? levelScreen() : renderHome())); else next ? levelScreen() : renderHome(); };
-      const cont = () => (forceCook ? tutCook(cont0) : cont0());
+      const cont = () => { if (forceCook) { renderHome(); setTimeout(startBookTut, 500); } else cont0(); };
       if (!S.noAds && S.clears % 2 === 0) PF.showInterstitial().then(cont); else cont();
     };
     $('rHome').onclick = () => { renderHome(); go(false); }; $('rNext').onclick = () => go(true);
@@ -682,6 +707,7 @@ const CITEMS = [
   { id: 's3', part: 'scarf', coin: 400, c: '#FFD45C', c2: '#C98A06', dot: 1 }
 ];
 const CPARTS = ['apron', 'hat', 'scarf'];
+const POP_ON = false; // 캐릭터 팝이(하루 완료 연출·상점 꾸미기): 일단 꺼 둠
 const charS = () => (S.char = S.char || { own: {}, eq: { apron: '', hat: '', scarf: '' } });
 let MID = 0;
 const CONFETTI = (() => { const C = ['#FF7A5C', '#FFCB4D', '#5C8FEB', '#5CD6B5', '#A983E8', '#FF9AA8']; return Array.from({ length: 12 }, (_, i) => '<i class="cf" style="left:' + (6 + i * 7.6) + '%;background:' + C[i % C.length] + ';animation-delay:' + ((i * 0.13) % 1.1).toFixed(2) + 's"></i>').join(''); })();
@@ -787,13 +813,40 @@ function finishCook() {
   const first = !S.cooked[CK.id]; S.cooked[CK.id] = 1; gcCheck(); if (first) S.coins += 100; save(); coinsUI();
   $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(R(CK.id).art, 9) + '</div><h2 style="text-align:center">' + T('cookDone', { n: R(CK.id).n }) + '</h2><p class="note" style="font-size:13px">' + (first ? T('cookFirst') : T('cookAgain')) + '</p><button class="cta green" type="button" data-close="offerM">' + T('enjoy') + '</button>';
   open('offerM'); if (first) SFX.coin();
-  if (CK.forced) { S.cookTut = 1; save(); const aft = CK.after, b = $('offerBody').querySelector('[data-close]'); if (b && aft) b.addEventListener('click', () => setTimeout(aft, 200)); }
+  if (!S.cookTut) { S.cookTut = 1; save(); }
 }
-/* 첫 하루를 깬 뒤: 레시피북의 진짜 요리 모드를 한 번 체험 */
-function tutCook(after) {
-  const r = RECIPES[0];
-  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(r.art, 9) + '</div><h2 style="text-align:center">' + T('tutCookT') + '</h2><p class="note" style="font-size:13px">' + T('tutCookD', { n: r.n }) + '</p><button class="cta green" type="button" id="tcGo">' + T('tutCookGo') + '</button>';
-  open('offerM'); $('tcGo').onclick = () => { close('offerM'); startCook(r.id, true, after); };
+/* 첫 하루를 깬 뒤: 레시피북 → 요리 카드 → 요리 시작 → 각 단계를 사용자가 직접 눌러 진짜 요리 모드를 한 번 체험 */
+let TB = null;
+function nudge(el, text) {
+  if (!el) return nudgeOff();
+  let b = $('nudge');
+  if (!b) { b = document.createElement('div'); b.id = 'nudge'; document.body.appendChild(b); }
+  if (b.dataset.t !== text) { b.dataset.t = text; b.textContent = text; }
+  document.querySelectorAll('.coachhl').forEach(e => { if (e !== el) e.classList.remove('coachhl'); });
+  el.classList.add('coachhl');
+  const r = el.getBoundingClientRect(), below = r.top < window.innerHeight * 0.55;
+  b.className = below ? 'dn' : 'up';
+  b.style.left = Math.max(12, Math.min(window.innerWidth - 12, r.left + r.width / 2)) + 'px';
+  b.style.top = below ? (r.bottom + 12) + 'px' : (r.top - 12) + 'px';
+}
+function nudgeOff() { const b = $('nudge'); if (b) b.remove(); document.querySelectorAll('.coachhl').forEach(e => e.classList.remove('coachhl')); }
+function startBookTut() {
+  if (TB || S.cookTut) return;
+  const r = RECIPES[0]; S.preview[r.id] = 1; save();
+  const on = id => $(id) && $(id).classList.contains('on');
+  TB = setInterval(() => {
+    try {
+      if (S.cookTut) { clearInterval(TB); TB = null; return nudgeOff(); }
+      if (on('cook')) {
+        const n = $('ckN'); if (!n) return;
+        const st = CK ? CK.i : -1, last = CK && st === R(CK.id).real.steps.length - 1;
+        nudge(n, st < 0 ? T('tbReady') : last ? T('tbLast') : T('tbStep'));
+      } else if (on('recM')) { const g = $('goCook'); if (g) { if (!g.dataset.sv) { g.dataset.sv = 1; g.scrollIntoView({ block: 'center' }); } nudge(g, T('tbGo')); } else nudgeOff(); }
+      else if (on('bookM')) { const c = document.querySelector('#bookGrid .card[data-id="' + r.id + '"]'); if (c) { if (!c.dataset.sv) { c.dataset.sv = 1; c.scrollIntoView({ block: 'center' }); } nudge(c, T('tbCard', { n: r.n })); } else nudgeOff(); }
+      else if (!document.querySelector('.modal.on') && !$('coach') && curScreen === 'home') nudge($('hBook'), T('tbBook'));
+      else nudgeOff();
+    } catch (e) {}
+  }, 350);
 }
 
 /* 상점 + 가짜 결제창 + 가짜 광고 */
@@ -804,7 +857,7 @@ function renderShop() {
   const owned = it => (it.id === 'noads' && S.noAds) || (it.id === 'start' && S.starter) || (it.id === 'chef' && S.noAds && S.allBook) || (it.id === 'pass' && S.pass && S.pass.left > 0);
   const IC = { noAds: '<svg viewBox="0 0 24 24" fill="none" stroke="#1E2546" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M4 20L20 4"/></svg>', allBook: '<svg viewBox="0 0 24 24" fill="none" stroke="#1E2546" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h13v2"/></svg>' };
   let h = '<div class="prod"><span class="ic" style="background:#FFF3CC">' + icon('coin') + '</span><span class="tx"><b>' + T('freeCoin') + '</b><span>' + T('freeCoinD', { n: S.adCoin.n }) + '</span></span><button class="buy c" type="button" id="adCoin"' + (S.adCoin.n >= 5 ? ' disabled' : '') + '>' + T('watch') + '</button></div>';
-  h += dressHTML();
+  if (POP_ON) h += dressHTML();
   let lastSec = '';
   h += SHOP.map(it => { const o = owned(it); const head = it.sec !== lastSec ? '<div class="shsec">' + T('sec_' + it.sec) + '</div>' : ''; lastSec = it.sec;
     const ic = it.grant.pass || it.grant.starter ? icon('coin') : it.grant.coins && !it.grant.noAds ? icon('coin') : it.grant.noAds ? IC.noAds : it.grant.allBook ? IC.allBook : (it.grant.clean && it.grant.regular ? '<span style="display:flex;width:34px;height:34px"><span style="width:20px;height:34px">' + BICON.clean + '</span><span style="width:20px;height:34px;margin-left:-6px">' + BICON.regular + '</span></span>' : '<span style="display:block;width:34px;height:34px">' + (it.grant.clean ? BICON.clean : BICON.regular) + '</span>');
@@ -941,10 +994,10 @@ window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, s
 load(); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
-if (S.hideIntro !== today()) intro(false);
+if (S.hideIntro !== today() && (S.coachSeen || S.clears > 0)) intro(false);
 /* 앱이 준비되면 Game Center 에 로그인하고, 지난 최고 점수와 업적을 한 번 맞춰 둠 */
 /* 첫 하루를 깼는데 요리 모드 체험을 못 본 경우(앱을 껐을 때 등) 한 번 다시 안내 */
-PF.ready(() => setTimeout(() => { try { if (S.clears >= 1 && !S.cookTut && !Object.keys(S.cooked).length && !RUN && !document.querySelector('.modal.on')) tutCook(() => {}); } catch (e) {} }, 2500));
+PF.ready(() => setTimeout(() => { try { if (S.clears >= 1 && !S.cookTut && !Object.keys(S.cooked).length && !RUN && !document.querySelector('.modal.on')) startBookTut(); } catch (e) {} }, 2500));
 PF.ready(() => { PF.gcSignIn().then(ok => { if (ok) { if (S.best) PF.gcSubmit(S.best); gcCheck(); } }); });
 })();
 

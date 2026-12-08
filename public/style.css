@@ -669,3 +669,22 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 .chip .cn{max-width:84px;line-height:1.15}
 .chip em{font-style:normal;font-size:11px;font-weight:900;color:#B07A0A;white-space:nowrap}
 .chip.on{border-color:#2DBE5E;background:#1E4A3A}.chip.on em{color:#7FE0A0}.chip em{color:#FFCB4D}
+
+/* 첫 판 튜토리얼 카드 */
+#coach{position:fixed;inset:0;z-index:92;display:flex;align-items:flex-end;justify-content:center;padding:16px 14px calc(env(safe-area-inset-bottom) + 24px);background:rgba(10,16,30,.18)}
+#coach.top{align-items:flex-start;padding-top:calc(env(safe-area-inset-top) + 72px)}
+#coach .cbox{width:min(100%,360px);background:#fff;color:#1E2546;border-radius:22px;padding:14px 16px 16px;text-align:center;box-shadow:0 5px 0 rgba(30,37,70,.2),0 14px 30px rgba(10,16,30,.35)}
+#coach .cdots{display:flex;gap:6px;justify-content:center}
+#coach .cdots i{width:8px;height:8px;border-radius:50%;background:#D5DBE8}
+#coach .cdots i.on{background:#2DBE5E}
+#coach .cbox b{display:block;font-size:19px;margin:10px 0 6px}
+#coach .cbox p{font-size:14px;line-height:1.55;color:#46506E;margin:0 0 14px;font-weight:600}
+#coach .cta{width:100%}
+.coachhl{outline:4px solid #FFCB4D;outline-offset:2px;border-radius:12px;animation:coachpulse .9s ease-in-out infinite}
+@keyframes coachpulse{50%{outline-color:#FF7A5C}}
+
+#nudge{position:fixed;z-index:99;max-width:min(300px,86vw);transform:translateX(-50%);background:#fff;color:#1E2546;font-size:14px;font-weight:800;line-height:1.4;text-align:center;padding:10px 14px;border-radius:14px;box-shadow:0 4px 0 rgba(30,37,70,.2),0 10px 24px rgba(10,16,30,.35);pointer-events:none}
+#nudge.up{transform:translate(-50%,-100%)}
+#nudge::after{content:"";position:absolute;left:50%;margin-left:-8px;border:8px solid transparent}
+#nudge.up::after{top:100%;border-top-color:#fff}
+#nudge.dn::after{bottom:100%;border-bottom-color:#fff}
