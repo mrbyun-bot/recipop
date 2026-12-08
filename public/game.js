@@ -131,7 +131,7 @@ function gcCheck() {
 }
 function freshSave() { return { day: 1, stars: {}, coins: 200, made: {}, cooked: {}, preview: {}, boost: { clean: 1, regular: 1 }, noAds: false, allBook: false, sound: true, best: 0, hideIntro: '', clears: 0, adCoin: { d: '', n: 0 }, att: { n: 0, last: '' }, starter: false, pass: { left: 0, last: '' }, run: null }; }
 function save() { try { S.run = RUN; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
-function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; if ((S.clears > 0 || S.coachSeen) && !S.tutDone) S.tutDone = 1; return; } } catch (e) {} S = freshSave(); RUN = null; }
+function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; if (S.tutV !== 1) S.tutDone = 0; return; } } catch (e) {} S = freshSave(); RUN = null; }
 
 /* ---------------- 레벨 ---------------- */
 function stageOfDay(d) { let i = 0; window.STAGE_DAY.forEach((s, j) => { if (d >= s && j < STAGES.length) i = j; }); return i; }
@@ -171,7 +171,7 @@ function newRun(mode, opts) {
   try { LOG.ev('run', { mode, day: S.day }); } catch (e) {}
   opts = opts || {};
   const tutorial = mode === 'tutorial'; if (tutorial) mode = 'day';
-  const d = S.day, cfg = mode === 'day' ? levelCfg(d) : { stage: stageOfDay(S.day), target: 0, prefill: 6, ice: 0 };
+  const d = tutorial ? 1 : S.day, cfg = mode === 'day' ? levelCfg(d) : { stage: stageOfDay(S.day), target: 0, prefill: 6, ice: 0 };
   if (opts.clean) { cfg.prefill = 0; cfg.ice = 0; }
   if (opts.regular) cfg.target = Math.max(1, cfg.target - 1);
   RUN = { mode, day: d, stage: cfg.stage, target: cfg.target, served: 0, placed: 0, continued: 0, score: 0, streak: 0, grid: emptyGrid(), ice: {}, tray: [], orders: [], tut: tutorial, tutorial: tutorial };
@@ -346,7 +346,7 @@ function renderTray() {
     return '<div class="slot' + (anyFit(p) ? '' : ' nofit') + '" data-i="' + i + '">' + pieceHTML(p, sz, 2) + '</div>'; }).join('');
   document.querySelectorAll('.slot[data-i]').forEach(el => el.addEventListener('pointerdown', e => startDrag(+el.dataset.i, e, el)));
 }
-function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(() => { renderTray(); tutBubble(); }); if (RUN.tut && RUN.placed === 0) { setTimeout(showHand, 450); setTimeout(() => { if (RUN && RUN.tut && RUN.placed === 0) { const sl = document.querySelector('.slot[data-i]'); if (sl) sl.classList.add('coachhl'); } }, 700); } }
+function renderPlay() { renderCombo(); renderTop(); renderGrid(); renderOrders(); requestAnimationFrame(() => { renderTray(); tutBubble(); }); if (RUN.tut && RUN.placed === 0 && !RUN.introDone) { RUN.introDone = 1; setTimeout(() => coachIntro(() => setTimeout(showHand, 300)), 500); } else if (RUN.tut && RUN.placed === 0) { setTimeout(showHand, 450); setTimeout(() => { if (RUN && RUN.tut && RUN.placed === 0) { const sl = document.querySelector('.slot[data-i]'); if (sl) sl.classList.add('coachhl'); } }, 700); } }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2700); }
 
 /* 첫 판 튜토리얼: 게임 방법을 단계별로 설명하며 보여 줌 (화면을 막고, 짚는 곳은 깜빡임) */
@@ -357,20 +357,30 @@ function coach(steps, done) {
   const end = () => { clearHl(); el.remove(); if (done) done(); };
   const draw = () => {
     const st = steps[i], last = i === steps.length - 1;
-    el.className = st.top ? 'top' : '';
+    const hs = st.hl ? st.hl().filter(Boolean) : [];
+    const cy = hs.length ? hs.reduce((a, e) => { const r = e.getBoundingClientRect(); return a + r.top + r.height / 2; }, 0) / hs.length : null;
+    el.className = (cy !== null && cy > window.innerHeight * 0.45) ? 'top' : '';
     el.innerHTML = '<div class="cbox">' + (steps.length > 1 ? '<div class="cdots">' + steps.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' : '') + '<b>' + st.t + '</b><p>' + st.d + '</p><button class="cta green" type="button" id="coNext">' + (st.btn || (last ? T('coachGo') : T('nextStep'))) + '</button></div>';
-    clearHl(); if (st.hl) st.hl().forEach(e => e && e.classList.add('coachhl'));
+    clearHl(); hs.forEach(e => e.classList.add('coachhl'));
     $('coNext').onclick = () => { SFX.pick(); if (last) end(); else { i++; draw(); } };
   };
   draw();
 }
 function coachIntro(done) {
   coach([
-    { t: T('co1T'), d: T('co1D'), top: true, hl: () => Array.from(document.querySelectorAll('.slot[data-i]')) },
-    { t: T('co2T'), d: T('co2D'), top: true, hl: () => cells.slice(N * (N - 1)) },
-    { t: T('co3T'), d: T('co3D'), hl: () => [$('ord0'), $('ord1'), $('pFill') && $('pFill').parentElement] },
+    { t: T('co1T'), d: T('co1D'), hl: () => Array.from(document.querySelectorAll('.slot[data-i]')) },
+    { t: T('co2T'), d: T('co2D'), hl: () => cells.slice(N * (N - 1)) },
+    { t: T('tpGoT'), d: T('tpGoD'), btn: T('tpGoBtn') }
+  ], done);
+}
+/* 한 줄을 깬 뒤: 차례차례 설명 (다음 단계 버튼으로 천천히) */
+function coachAfter(done) {
+  coach([
+    { t: T('tpB1T'), d: T('tpB1D') },
+    { t: T('tpB2T'), d: T('tpB2D') },
+    { t: T('tpB3T'), d: T('tpB3D'), hl: () => [$('ord0'), $('ord1'), $('pFill') && $('pFill').parentElement] },
     { t: T('co4T'), d: T('co4D') },
-    { t: T('co5T'), d: T('co5D'), btn: T('coachGo') }
+    { t: T('tpB5T'), d: T('tpB5D'), btn: T('tutDoneGo') }
   ], done);
 }
 /* 튜토리얼 말풍선: 줄만 깨면 된다는 것을 알려 줌 */
@@ -694,7 +704,7 @@ function openRecipe(id) {
   }
   $('recBody').innerHTML = h; $('recBody').scrollTop = 0; open('recM');
   if (!can) { $('pvAd').onclick = () => PF.showRewarded().then(ok => { if (ok) { S.preview[id] = 1; save(); openRecipe(id); } }); $('pvBuy').onclick = () => buy(SHOP.find(s => s.id === 'chef'), () => openRecipe(id)); }
-  else $('goCook').onclick = () => startCook(id);
+  else $('goCook').onclick = () => startCook(id, !!(S.tutBook && !S.tutDone));
 }
 
 
@@ -819,30 +829,29 @@ function finishCook() {
   $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(R(CK.id).art, 9) + '</div><h2 style="text-align:center">' + T('cookDone', { n: R(CK.id).n }) + '</h2><p class="note" style="font-size:13px">' + (first ? T('cookFirst') : T('cookAgain')) + '</p><button class="cta green" type="button" data-close="offerM">' + T('enjoy') + '</button>';
   open('offerM'); if (first) SFX.coin();
   if (!S.cookTut) { S.cookTut = 1; save(); }
-  if (S.tutBook && !S.tutDone) { S.tutDone = 1; S.tutBook = 0; save(); const eb = $('offerBody').querySelector('[data-close]'); if (eb) eb.addEventListener('click', () => setTimeout(tutEnd, 250)); }
+  if (S.tutBook && !S.tutDone) { S.tutDone = 1; S.tutV = 1; S.tutBook = 0; save(); const eb = $('offerBody').querySelector('[data-close]'); if (eb) eb.addEventListener('click', () => setTimeout(tutEnd, 250)); }
 }
 /* 첫 하루를 깬 뒤: 레시피북 → 요리 카드 → 요리 시작 → 각 단계를 사용자가 직접 눌러 진짜 요리 모드를 한 번 체험 */
 let TB = null;
 /* 처음 접속: 전용 튜토리얼(조각 놓기 → 레시피북 진짜 요리 모드) 후에 본 게임 */
+const tutLock = on => document.body.classList.toggle('tutlock', !!on);
 function tutLaunch() {
-  if (S.tutDone) return;
+  if (S.tutDone) return tutLock(false);
+  tutLock(true);
   if (S.tutBook) { startBookTut(); return; }
   if (document.querySelector('.modal.on')) return;
-  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(RECIPES[0].art, 9) + '</div><h2 style="text-align:center">' + T('tutWelT') + '</h2><p class="note" style="font-size:13px">' + T('tutWelD') + '</p><button class="cta green" type="button" id="twGo">' + T('tutWelGo') + '</button><button class="cta alt" type="button" id="twSkip" style="width:100%;margin-top:8px;font-size:13px;padding:8px">' + T('tutSkip') + '</button>';
+  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(RECIPES[0].art, 9) + '</div><h2 style="text-align:center">' + T('tutWelT') + '</h2><p class="note" style="font-size:13px">' + T('tutWelD') + '</p><button class="cta green" type="button" id="twGo">' + T('tutWelGo') + '</button>';
   open('offerM');
   $('twGo').onclick = () => { close('offerM'); startTutorial(); };
-  $('twSkip').onclick = () => { close('offerM'); S.tutDone = 1; save(); };
 }
-function startTutorial() { S.tutBook = 0; newRun('tutorial'); save(); enterPlay(); }
+function startTutorial() { S.tutBook = 0; if (RUN && !RUN.tutorial) S.stash = RUN; newRun('tutorial'); save(); enterPlay(); }
 function tutToBook() {
-  S.tutBook = 1; save();
-  $('offerBody').innerHTML = '<div class="hero">' + window.dishSVG(RECIPES[0].art, 9) + '</div><h2 style="text-align:center">' + T('tutDoneT') + '</h2><p class="note" style="font-size:13px">' + T('tutDoneD') + '</p><button class="cta green" type="button" id="tdGo">' + T('tutDoneGo') + '</button>';
-  open('offerM'); SFX.win();
-  $('tdGo').onclick = () => { close('offerM'); renderHome(); setTimeout(startBookTut, 500); };
+  S.tutBook = 1; save(); SFX.win();
+  coachAfter(() => { renderHome(); setTimeout(startBookTut, 500); });
 }
 function tutEnd() {
   $('offerBody').innerHTML = '<h2 style="text-align:center">' + T('tutEndT') + '</h2><p class="note" style="font-size:13px">' + T('tutEndD') + '</p><button class="cta green" type="button" id="teGo">' + T('tutEndGo') + '</button>';
-  open('offerM'); $('teGo').onclick = () => { close('offerM'); close('recM'); close('bookM'); renderHome(); };
+  open('offerM'); $('teGo').onclick = () => { close('offerM'); close('recM'); close('bookM'); tutLock(false); RUN = S.stash || null; S.stash = null; save(); renderHome(); };
 }
 function nudge(el, text) {
   if (!el) return nudgeOff();
@@ -962,7 +971,7 @@ function openMenu() {
   $('menuBody').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang !== L.LANG) { save(); L.set(b.dataset.lang, null); } });
   $('menuBody').querySelectorAll('[data-pack]').forEach(b => b.onclick = () => { if (b.dataset.pack !== L.PACK) { save(); L.set(null, b.dataset.pack); } });
   $('mHow').onclick = () => { close('menuM'); intro(true); };
-  $('mReset').onclick = () => ask(T('resetQ'), T('resetD'), T('resetOk')).then(ok => { if (ok) { const h = S.hideIntro; S = freshSave(); S.hideIntro = h; RUN = null; save(); close('menuM'); renderHome(); setTimeout(tutLaunch, 600); } });
+  $('mReset').onclick = () => ask(T('resetQ'), T('resetD'), T('resetOk')).then(ok => { if (ok) { const h = S.hideIntro; S = freshSave(); S.hideIntro = h; RUN = null; save(); close('menuM'); renderHome(); tutLock(true); setTimeout(tutLaunch, 600); } });
 }
 function intro(fromMenu) {
   $('introBody').innerHTML = '<h2 style="text-align:center">' + T('howT') + '</h2><div class="steps">' + ['h1', 'h2', 'h3', 'h4', 'h5'].map((k, i) => '<div class="step"><span class="no">' + (i + 1) + '</span><div>' + T(k) + '</div></div>').join('') + '</div>' +
@@ -1021,13 +1030,13 @@ window.addEventListener('native-back', () => {
 });
 /* 시작 */
 window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand });
-load(); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
+load(); tutLock(!S.tutDone); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
 if (S.hideIntro !== today() && S.tutDone) intro(false);
 /* 앱이 준비되면 Game Center 에 로그인하고, 지난 최고 점수와 업적을 한 번 맞춰 둠 */
 /* 첫 하루를 깼는데 요리 모드 체험을 못 본 경우(앱을 껐을 때 등) 한 번 다시 안내 */
-PF.ready(() => setTimeout(() => { try { if (RUN && RUN.tutorial) { RUN = null; save(); } if (!S.tutDone && !RUN) tutLaunch(); } catch (e) {} }, 2300));
+PF.ready(() => setTimeout(() => { try { if (RUN && RUN.tutorial) { RUN = S.stash || null; S.stash = null; save(); renderHome(); } if (!S.tutDone) tutLaunch(); } catch (e) {} }, 2300));
 PF.ready(() => { PF.gcSignIn().then(ok => { if (ok) { if (S.best) PF.gcSubmit(S.best); gcCheck(); } }); });
 })();
 
