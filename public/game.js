@@ -377,7 +377,10 @@ function tutBubble() {
   if (!RUN || !RUN.tut || !app.classList.contains('s-play')) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'tutBub'; document.body.appendChild(b); }
   b.textContent = RUN.placed === 0 ? T('tutLine1') : T('tutLine2');
-  const g = cells[N * N - 1].getBoundingClientRect(); b.style.top = (g.bottom + 8) + 'px';
+  /* 조각·채워진 줄을 가리지 않도록 빈 칸 위쪽(둘째 줄 높이)에 띄움. 두 번째 문구는 몇 초 뒤 사라짐 */
+  const g = cells[N + 1].getBoundingClientRect(); b.style.top = g.top + 'px';
+  if (RUN.placed > 0 && !RUN.bubT) RUN.bubT = setTimeout(() => { const x = $('tutBub'); if (x) x.remove(); if (RUN) RUN.bubOff = 1; }, 6000);
+  if (RUN.bubOff) b.remove();
 }
 /* 튜토리얼 손가락 */
 function showHand() {
