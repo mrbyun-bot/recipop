@@ -158,6 +158,7 @@
     <p class="lvsub" id="lvSub"></p>
     <div class="lvboard" id="lvBoard"></div>
     <div class="lvgoal" id="lvGoal"></div>
+    <p class="lvih" id="lvItemH"></p>
     <div class="pbs" id="lvBoosts"></div>
     <button class="pill green big" type="button" id="lvGo"></button>
   </section>
@@ -170,6 +171,7 @@
       <div class="score" id="scoreBox"><b class="cur" id="scoreV">0</b><span class="best" id="bestV">0</span></div>
       <button class="gear" type="button" id="pMenu" aria-label="settings"><svg><use href="#i-gear"/></svg></button>
     </header>
+    <div id="pItems"></div>
     <div id="orders"></div>
     <div id="boardWrap"><div id="fridge"><div id="grid"></div><div class="combo" id="comboBar"><span class="cl" id="comboL"></span><span class="cn" id="comboN">x1</span><span class="gauge" id="comboG"><i></i><i></i><i></i></span></div></div></div>
     <div class="shelf"><div id="tray"></div></div>
@@ -194,6 +196,25 @@
 <div id="ghost"></div>
 <div id="hand"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 26V9a3 3 0 0 1 6 0v12l2-1a3 3 0 0 1 3 1l1 1 1-1a3 3 0 0 1 4 1l1 1a3 3 0 0 1 4 2v8c0 7-5 12-12 12h-2c-4 0-7-2-9-5l-6-9a3 3 0 0 1 4-4z" fill="#FFFFFF" stroke="#1E2546" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
 
+<script>
+/* 시작 안전장치: 게임이 4초 안에 켜지지 않으면 오류 내용과 복구 버튼을 보여 줌 */
+(function () {
+  var errs = [];
+  window.addEventListener('error', function (e) { errs.push((e.message || 'error') + (e.lineno ? ' @' + e.lineno : '')); });
+  window.addEventListener('unhandledrejection', function (e) { errs.push('promise: ' + (e.reason && e.reason.message || e.reason)); });
+  setTimeout(function () {
+    if (window.__booted && !window.__bootErr) return;
+    var L = document.getElementById('loader'); if (L && window.__booted) { L.remove(); }
+    if (window.__booted && window.__bootErr) return;
+    var d = document.createElement('div'); d.id = 'bootfail';
+    d.innerHTML = '<b>앱을 여는 데 시간이 걸리고 있어요</b><p>잠시 기다려도 안 열리면 아래 버튼을 눌러 주세요.</p><button id="bfRetry" type="button">다시 시도</button><button id="bfReset" class="sub" type="button">저장 지우고 새로 시작</button><code></code>';
+    d.querySelector('code').textContent = (errs.concat(window.__bootErr ? [window.__bootErr] : [])).slice(0, 3).join(' | ');
+    document.body.appendChild(d);
+    document.getElementById('bfRetry').onclick = function () { location.reload(); };
+    document.getElementById('bfReset').onclick = function () { try { Object.keys(localStorage).filter(function (k) { return k.indexOf('fridge-pop') === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} location.reload(); };
+  }, 4000);
+})();
+</script>
 <script src="./config.secret.js" onerror="0"></script>
 <script src="./log.js"></script>
 <script src="./config.js"></script>

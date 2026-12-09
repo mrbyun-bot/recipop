@@ -174,7 +174,7 @@ function newRun(mode, opts) {
   const d = tutorial ? 1 : S.day, cfg = mode === 'day' ? levelCfg(d) : { stage: stageOfDay(S.day), target: 0, prefill: 6, ice: 0 };
   if (opts.clean) { cfg.prefill = 0; cfg.ice = 0; }
   if (opts.regular) cfg.target = Math.max(1, cfg.target - 1);
-  RUN = { mode, day: d, stage: cfg.stage, target: cfg.target, served: 0, placed: 0, continued: 0, score: 0, streak: 0, grid: emptyGrid(), ice: {}, tray: [], orders: [], tut: tutorial, tutorial: tutorial };
+  RUN = { mode, day: d, stage: cfg.stage, target: cfg.target, served: 0, placed: 0, continued: 0, score: 0, streak: 0, grid: emptyGrid(), ice: {}, tray: [], orders: [], tut: tutorial, tutorial: tutorial, items: { clean: !!opts.clean, regular: !!opts.regular } };
   if (tutorial) RUN.target = 1;
   RUN.orders = [newOrder()]; if (mode === 'endless' || cfg.target > 1) RUN.orders.push(newOrder([RUN.orders[0].id]));
   if (RUN.tut) {
@@ -263,8 +263,8 @@ $('backBtn').onclick = () => { if (RUN && RUN.tutorial) { say(T('tutStay'), 2500
 $('hMenu').onclick = openMenu; $('pMenu').onclick = openMenu;
 
 /* 시작 전 화면 (영상의 Adventure 레벨 화면처럼) */
-function levelScreen() {
-  const d = S.day, cfg = levelCfg(d), sel = { clean: false, regular: false };
+function levelScreen(pre, forceNudge) {
+  pre = pre || {}; const d = S.day, cfg = levelCfg(d), sel = { clean: !!(pre.clean && S.boost.clean > 0), regular: !!(pre.regular && S.boost.regular > 0) };
   const draw = () => {
     const t = Math.max(1, cfg.target - (sel.regular ? 1 : 0));
     $('lvTitle').textContent = T('day', { n: d }); $('lvSub').textContent = STAGES[cfg.stage].n;
@@ -279,6 +279,7 @@ function levelScreen() {
     const pb = (k, n, d2, svg) => '<button class="pb' + (sel[k] ? ' on' : '') + '" type="button" data-k="' + k + '"><span class="q">' + (S.boost[k] > 0 ? T('have', { n: S.boost[k] }) : T('coinN', { n: SHOP.find(s => s.coin && s.grant[k]).coin })) + '</span>' + svg + '<b>' + n + '</b><span>' + d2 + '</span></button>';
     $('lvBoosts').innerHTML = pb('clean', T('bClean'), T('bCleanD'), BICON.clean) +
       pb('regular', T('bReg'), T('bRegD'), BICON.regular);
+    $('lvItemH').textContent = T('itemH');
     $('lvGo').textContent = T('start');
     $('lvBoosts').querySelectorAll('.pb').forEach(b => b.onclick = () => {
       const k = b.dataset.k;
@@ -291,8 +292,9 @@ function levelScreen() {
       sel[k] = !sel[k]; SFX.pick(); draw();
     });
   };
-  $('lvGo').onclick = () => { ['clean', 'regular'].forEach(k => { if (sel[k]) S.boost[k]--; }); newRun('day', sel); save(); enterPlay(); };
+  $('lvGo').onclick = () => { nudgeOff(); ['clean', 'regular'].forEach(k => { if (sel[k]) S.boost[k]--; }); newRun('day', sel); save(); enterPlay(); };
   draw(); showScreen('level');
+  if (S.tutDone && (forceNudge || !S.itemSeen)) { S.itemSeen = 1; save(); setTimeout(() => { if (curScreen === 'level') nudge(document.querySelector('#lvBoosts .pb'), T('itemNudge')); }, 500); }
 }
 
 /* ---------------- 플레이 렌더 ---------------- */
@@ -305,7 +307,8 @@ function renderTop() {
   if (RUN.mode === 'day') {
     $('pDay').textContent = RUN.tutorial ? T('tutTag') : T('day', { n: RUN.day }); $('pTxt').textContent = RUN.served + ' / ' + RUN.target;
     $('pFill').style.width = Math.min(100, RUN.served / RUN.target * 100) + '%';
-  } else { $('scoreV').textContent = RUN.score.toLocaleString(); $('bestV').textContent = Math.max(S.best, RUN.score).toLocaleString(); }
+    { const pi = $('pItems'), it = RUN.items || {}; if (pi) pi.innerHTML = ['clean', 'regular'].filter(k => it[k]).map(k => '<span class="pchip">' + BICON[k] + '<b>' + T(k === 'clean' ? 'bClean' : 'bReg') + '</b><i>' + T('ipTag') + '</i></span>').join(''); }
+  } else { { const pi = $('pItems'); if (pi) pi.innerHTML = ''; } $('scoreV').textContent = RUN.score.toLocaleString(); $('bestV').textContent = Math.max(S.best, RUN.score).toLocaleString(); }
 }
 function renderGrid(newIdx) {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -363,7 +366,7 @@ function coach(steps, done) {
     const cy = hs.length ? hs.reduce((a, e) => { const r = e.getBoundingClientRect(); return a + r.top + r.height / 2; }, 0) / hs.length : null;
     { const ab = appBox(); el.style.left = ab.l + 'px'; el.style.right = Math.max(0, window.innerWidth - ab.r) + 'px'; el.style.width = 'auto'; }
     el.className = (cy !== null && cy > window.innerHeight * 0.45) ? 'top' : '';
-    el.innerHTML = '<div class="cbox">' + (steps.length > 1 ? '<div class="cdots">' + steps.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' : '') + '<b>' + st.t + '</b><p>' + st.d + '</p><button class="cta green" type="button" id="coNext">' + (st.btn || (last ? T('coachGo') : T('nextStep'))) + '</button></div>';
+    el.innerHTML = '<div class="cbox">' + (steps.length > 1 ? '<div class="cdots">' + steps.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' : '') + '<b>' + st.t + '</b><p>' + st.d + '</p>' + (st.x ? st.x() : '') + '<button class="cta green" type="button" id="coNext">' + (st.btn || (last ? T('coachGo') : T('nextStep'))) + '</button></div>';
     clearHl(); hs.forEach(e => e.classList.add('coachhl'));
     $('coNext').onclick = () => { SFX.pick(); if (last) end(); else { i++; draw(); } };
   };
@@ -383,6 +386,7 @@ function coachAfter(done) {
     { t: T('tpB2T'), d: T('tpB2D') },
     { t: T('tpB3T'), d: T('tpB3D'), hl: () => [$('ord0'), $('ord1'), $('pFill') && $('pFill').parentElement] },
     { t: T('co4T'), d: T('co4D') },
+    { t: T('tpItT'), d: T('tpItD'), x: () => '<div class="citems"><div class="ci">' + BICON.clean + '<b>' + T('bClean') + '</b><span>' + T('bCleanD') + '</span></div><div class="ci">' + BICON.regular + '<b>' + T('bReg') + '</b><span>' + T('bRegD') + '</span></div></div>' },
     { t: T('tpB5T'), d: T('tpB5D'), btn: T('tutDoneGo') }
   ], done);
 }
@@ -625,8 +629,11 @@ function endLevel(win) {
     const dbl = $('rDouble'); if (dbl) dbl.onclick = () => PF.showRewarded().then(ok => { if (ok) { S.coins += reward; save(); coinsUI(); toast(T('moreCoin', { n: reward })); dbl.remove(); } });
   } else if (day) {
     const d = RUN.day; RUN = null; save();
-    $('resBody').innerHTML = '<h2>' + T('dayOver') + '</h2><p class="note">' + T('retryNote') + '</p><div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rRetry">' + T('retryDay', { n: d }) + '</button></div>';
-    open('resM'); $('rHome').onclick = () => { close('resM'); renderHome(); }; $('rRetry').onclick = () => { close('resM'); levelScreen(); };
+    const hasB = S.boost.clean > 0 || S.boost.regular > 0, pre = { clean: S.boost.clean > 0, regular: S.boost.regular > 0 };
+    $('resBody').innerHTML = '<h2>' + T('dayOver') + '</h2><p class="note">' + T('retryNote') + '</p>' +
+      '<div class="ihint"><b>' + T('failItemT') + '</b><div class="citems"><div class="ci' + (S.boost.clean > 0 ? ' have' : '') + '">' + BICON.clean + '<b>' + T('bClean') + '</b><span>' + (S.boost.clean > 0 ? T('have', { n: S.boost.clean }) : T('bCleanD')) + '</span></div><div class="ci' + (S.boost.regular > 0 ? ' have' : '') + '">' + BICON.regular + '<b>' + T('bReg') + '</b><span>' + (S.boost.regular > 0 ? T('have', { n: S.boost.regular }) : T('bRegD')) + '</span></div></div><p class="note">' + T(hasB ? 'failItemHave' : 'failItemBuy') + '</p></div>' +
+      '<div class="rrow"><button class="cta alt" type="button" id="rHome">' + T('home') + '</button><button class="cta green" type="button" id="rRetry">' + (hasB ? T('retryItem', { n: d }) : T('retryDay', { n: d })) + '</button></div>';
+    open('resM'); $('rHome').onclick = () => { close('resM'); renderHome(); }; $('rRetry').onclick = () => { close('resM'); levelScreen(hasB ? pre : null, !hasB); };
   } else {
     const sc = RUN.score, nb = sc > S.best; if (nb) S.best = sc; PF.gcSubmit(sc); const reward = Math.floor(sc / 20); S.coins += reward; RUN = null; save(); SFX[nb ? 'win' : 'lose']();
     $('resBody').innerHTML = '<span class="note" style="font-weight:900;color:#2F74E8;font-size:13px">' + T('endless') + '</span><h2>' + (nb ? T('newBest') : T('gameOver')) + '</h2><div class="goal">' + T('pts', { a: sc.toLocaleString(), b: S.best.toLocaleString() }) + '</div>' +
@@ -1033,8 +1040,11 @@ window.addEventListener('native-back', () => {
   } catch (e) { LOG.err('back', e); }
 });
 /* 시작 */
-window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand });
-load(); tutLock(!S.tutDone); PF.vibeOff = S.vibe === false; staticTexts(); fallingBlocks(); renderHome(); try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
+window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand, endLevel, levelScreen });
+const step = (nm, f) => { try { f(); } catch (e) { try { LOG.err('boot:' + nm, e); } catch (_) {} window.__bootErr = window.__bootErr || (nm + ': ' + (e && e.message)); } };
+step('load', load); step('lock', () => tutLock(!S.tutDone)); step('vibe', () => { PF.vibeOff = S.vibe === false; }); step('texts', staticTexts); step('falling', fallingBlocks); step('home', renderHome);
+try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
+window.__booted = true;
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
 try { document.fonts.ready.then(() => { if (app.classList.contains('s-home')) fitLogo(); fitDishes(); }); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => fitDishes()); } catch (e) {}
 if (S.hideIntro !== today() && S.tutDone) intro(false);

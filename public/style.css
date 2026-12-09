@@ -692,5 +692,24 @@ html.native-banner body::after{content:'';position:fixed;left:0;right:0;bottom:0
 
 /* 튜토리얼 동안에는 안내된 곳 말고는 누를 수 없음 */
 body.tutlock *{pointer-events:none}
-body.tutlock :is(#grid,#grid *,.slot[data-i],.slot[data-i] *,#hBook,#bookGrid,#bookGrid .card.coachhl,#bookGrid .card.coachhl *,#recBody,#goCook,#cook,#cook *,#offerM,#offerM *,#resM,#resM *,#coach,#coach *,#askM,#askM *){pointer-events:auto}
+body.tutlock #grid,body.tutlock #grid *,body.tutlock .slot[data-i],body.tutlock .slot[data-i] *,body.tutlock #hBook,body.tutlock #bookGrid,body.tutlock #bookGrid .card.coachhl,body.tutlock #bookGrid .card.coachhl *,body.tutlock #recBody,body.tutlock #goCook,body.tutlock #cook,body.tutlock #cook *,body.tutlock #offerM,body.tutlock #offerM *,body.tutlock #resM,body.tutlock #resM *,body.tutlock #coach,body.tutlock #coach *,body.tutlock #askM,body.tutlock #askM *{pointer-events:auto}
 body.tutlock #recM .x,body.tutlock #bookM .x{pointer-events:none}
+
+/* 시작 실패 안내 */
+#bootfail{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center;color:#EAF1F8;font-family:-apple-system,system-ui,sans-serif;background:radial-gradient(120% 80% at 50% 38%,#2E4E6C 0%,#1B2E42 55%,#121F2D 100%)}
+#bootfail b{font-size:18px}#bootfail p{margin:0;font-size:14px;line-height:1.5;color:#B9C8DA}#bootfail code{display:block;max-width:100%;font-size:11px;color:#8FA3BB;word-break:break-all}
+#bootfail button{min-height:46px;padding:0 22px;border:0;border-radius:14px;font-size:16px;font-weight:800;color:#2B1B00;background:linear-gradient(#FFD36B,#FF9F5B)}
+#bootfail button.sub{color:#EAF1F8;background:rgba(255,255,255,.14)}
+
+/* 아이템 표시 */
+#pItems{display:flex;justify-content:center;gap:6px;padding:0 4px;min-height:0}
+#pItems:empty{display:none}
+.pchip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;border-radius:999px;background:rgba(127,216,198,.2);border:1.5px solid rgba(127,216,198,.55);color:#DDF5EE;font-size:12px;line-height:1}
+.pchip svg{width:20px;height:20px}.pchip b{font-weight:800}.pchip i{font-style:normal;font-size:10px;font-weight:800;color:#2B1B00;background:#FFD36B;border-radius:6px;padding:2px 5px}
+.lvih{margin:6px 0 -2px;text-align:center;font-size:13px;font-weight:800;color:#AFC3D6}
+.citems{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
+.ci{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border-radius:14px;background:rgba(0,0,0,.06);border:2px solid transparent;text-align:center}
+.ci.have{border-color:var(--mintD,#2FB59C);background:rgba(47,181,156,.12)}
+.ci svg{width:38px;height:38px}.ci b{font-size:14px}.ci span{font-size:12px;line-height:1.3;opacity:.8}
+.ihint{margin:8px 0 10px;padding:10px;border-radius:16px;background:rgba(255,211,107,.16);border:1.5px solid rgba(255,211,107,.5)}
+.ihint>b{display:block;font-size:15px}.ihint .note{margin:4px 0 0}
