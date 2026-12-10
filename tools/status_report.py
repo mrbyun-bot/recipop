@@ -45,7 +45,7 @@ except Exception as e:
 try:
     P = 'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.mrbyun.recipop'
     ph = {'Authorization': 'Bearer ' + os.environ['PLAY_TOKEN']}
-    edit = http(P + '/edits', ph, data=b'{}', method='POST')['id']
+    edit = http(P + '/edits', dict(ph, **{'Content-Type': 'application/json'}), data=b'{}', method='POST')['id']
     try:
         for t in ('production', 'alpha', 'internal'):
             try:
