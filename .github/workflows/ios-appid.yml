@@ -1,0 +1,36 @@
+# 앱스토어 앱 번호(Apple ID)와 현재 버전 상태를 읽기만 한다. 공개 정보라 비밀 아님. 손으로만 실행.
+name: ios-appid
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  appid:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography
+      - name: API 키 파일 만들기
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          BODY=$(printf '%s' "$ASC_KEY_P8" | tr -d '\r' | sed -E 's/\\n/ /g; s/-----(BEGIN|END)[A-Z ]*-----//g' | tr -d ' \n\t')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > /tmp/asc.p8
+      - name: 읽기
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: /tmp/asc.p8
+        run: |
+          python3 - <<'PY'
+          import os, time, json, urllib.request, jwt
+          now = int(time.time())
+          tok = jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 600, 'aud': 'appstoreconnect-v1'}, open(os.environ['ASC_KEY_PATH']).read(), algorithm='ES256', headers={'kid': os.environ['ASC_KEY_ID'], 'typ': 'JWT'})
+          def get(p):
+              r = urllib.request.Request('https://api.appstoreconnect.apple.com' + p, headers={'Authorization': 'Bearer ' + tok})
+              return json.load(urllib.request.urlopen(r, timeout=60))
+          app = get('/v1/apps?filter[bundleId]=com.mrbyun.recipop')['data'][0]
+          print('APPLE_ID', app['id'], app['attributes']['name'])
+          for v in get('/v1/apps/%s/appStoreVersions?filter[platform]=IOS' % app['id'])['data']:
+              print('VERSION', v['attributes']['versionString'], v['attributes']['appStoreState'])
+          PY
