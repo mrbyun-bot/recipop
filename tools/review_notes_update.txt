@@ -1,0 +1,9 @@
+Version 1.0.1 is an update to the approved 1.0. No login or account is needed.
+
+What changed in this update:
+1. First-launch tutorial. On the first launch after updating, a short hands-on tutorial opens. Tap "Start" and follow the "Next" cards: place a piece, complete a line, see an order served, and cook one real recipe from the recipe book. Other buttons are intentionally locked during the tutorial. It runs once.
+2. Items. The two optional boosts shown on the screen before each day starts (Clean Fridge, Easy Day) are explained in the tutorial, shown on the game screen while active, and suggested again after a failed day. Players receive 1 of each for free; more can be bought with in-game coins.
+3. Startup safety screen. If the app does not finish opening in 4 seconds, a screen with "Try again" and "Start fresh" buttons appears. This is a recovery feature only.
+4. Game Center sign-in stability fix.
+
+There are no changes to in-app purchases, ads, data collection, or permissions. Ads are shown by Google AdMob and purchases use StoreKit through RevenueCat, as in 1.0.

@@ -18,6 +18,13 @@ now = int(time.time())
 TOK = jwt.encode({'iss': os.environ['ASC_ISSUER_ID'], 'iat': now, 'exp': now + 1150, 'aud': 'appstoreconnect-v1'},
                  open(os.environ['ASC_KEY_PATH']).read(), algorithm='ES256', headers={'kid': os.environ['ASC_KEY_ID'], 'typ': 'JWT'})
 FAIL = []
+VERSION = os.environ.get('VERSION') or '1.0'   # 새 업데이트는 1.0.1 처럼 지정
+UPDATE = VERSION != '1.0'
+WHATS = {   # 업데이트 때만 쓰는 '이번 버전의 새로운 기능'
+    'ko': '• 처음 시작하면 직접 눌러 보며 배우는 튜토리얼이 생겼어요 (레시피북 요리까지)\n• 하루 시작 전에 고르는 아이템 안내를 더 쉽게 바꿨어요\n• 게임 화면에서 적용 중인 아이템이 보여요\n• 실패하면 아이템을 쓰고 다시 도전하도록 안내해요\n• 앱이 열리지 않을 때 다시 시도할 수 있는 화면을 추가했어요\n• 게임센터 로그인 안정화',
+    'en-US': '• A new hands-on tutorial teaches you the game step by step, including real cooking from the recipe book\n• Clearer item guide before each day\n• Active items are now shown on the game screen\n• After a failed day, you are guided to retry with items\n• New recovery screen if the app is slow to open\n• Game Center sign-in fix',
+    'ja': '• 実際に操作して覚えられるチュートリアルを追加（レシピブックでの調理まで）\n• 一日の前に選べるアイテムの説明をわかりやすくしました\n• ゲーム画面で使用中のアイテムが見えるようになりました\n• 失敗したときにアイテムを使って再挑戦できるよう案内します\n• アプリがなかなか開かないときの復旧画面を追加\n• Game Centerのログインを安定化',
+}
 
 
 def call(method, path, body=None, ok_fail=False):
@@ -150,7 +157,7 @@ if os.environ.get('CANCEL_WAITING') == '1':   # 이미 심사 대기 중인 제�
 vers = get_all(f'/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS')
 ver = next((v for v in vers if v['attributes']['appStoreState'] in ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')), None)
 if not ver:
-    ver = step('버전 1.0 만들기', call('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': '1.0'},
+    ver = step(f'버전 {VERSION} 만들기', call('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': VERSION},
         'relationships': {'app': {'data': {'type': 'apps', 'id': APP}}}}})).get('data')
 VID = ver['id']; print('  버전', ver['attributes']['versionString'], ver['attributes']['appStoreState'])
 step('저작권 표기', call('PATCH', f'/v1/appStoreVersions/{VID}', {'data': {'type': 'appStoreVersions', 'id': VID, 'attributes': {'copyright': '2026 HUI BYUN', 'releaseType': 'AFTER_APPROVAL'}}}))
@@ -159,6 +166,7 @@ vl = {l['attributes']['locale']: l for l in get_all(f'/v1/appStoreVersions/{VID}
 for loc, t in TXT.items():
     full = open(f"store/play/{PLAYDIR[loc]}/full.txt", encoding='utf-8').read().strip()
     attrs = {'description': full, 'keywords': t['kw'], 'supportUrl': SUP, 'marketingUrl': MKT, 'promotionalText': t['promo']}
+    if UPDATE: attrs['whatsNew'] = WHATS[loc]
     if loc in vl:
         LID = vl[loc]['id']
         step(f'설명 {loc}', call('PATCH', f'/v1/appStoreVersionLocalizations/{LID}', {'data': {'type': 'appStoreVersionLocalizations', 'id': LID, 'attributes': attrs}}))
@@ -196,6 +204,7 @@ for loc, t in TXT.items():
 # 심사 정보
 print('[심사 정보]')
 rd = {'demoAccountRequired': False, 'notes': 'No login needed. Tap the orange button on the home screen to start a day. In-app purchases are in the shop (coin "+" button at top). Ads are shown by Google AdMob.'}
+if UPDATE and os.path.exists('tools/review_notes_update.txt'): rd['notes'] = open('tools/review_notes_update.txt', encoding='utf-8').read().strip()
 for k, e in (('contactFirstName', 'REVIEW_FIRST'), ('contactLastName', 'REVIEW_LAST'), ('contactPhone', 'REVIEW_PHONE'), ('contactEmail', 'REVIEW_EMAIL')):
     if os.environ.get(e): rd[k] = os.environ[e]
 code, js = call('GET', f'/v1/appStoreVersions/{VID}/appStoreReviewDetail')
