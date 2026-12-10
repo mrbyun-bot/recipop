@@ -1,4 +1,4 @@
-# 매일 아침 6시(한국 시간)에 아이폰·안드로이드·AdMob 상태를 읽어 작업 상황판 기록(status 저장소)에 올린다.
+# 한 시간마다 아이폰·안드로이드·AdMob 상태를 읽어 작업 상황판 기록(status 저장소)에 올린다.
 # 읽기만 한다(스토어에 아무것도 바꾸지 않음). 손으로도 실행할 수 있다.
 # 필요한 Secrets: ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID (있음) / STATUS_PUSH_TOKEN (status 저장소 쓰기 전용 키)
 # 선택: ADMOB_PUB_ID, ADMOB_CLIENT_ID, ADMOB_CLIENT_SECRET, ADMOB_REFRESH_TOKEN (AdMob 읽기 전용 동의 후)
@@ -6,7 +6,7 @@ name: status-report
 
 on:
   schedule:
-    - cron: '0 21 * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 
 permissions:
