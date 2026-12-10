@@ -144,6 +144,8 @@ if code >= 300:
 else:
     print('  판매 국가 이미 설정됨')
 
+if UPDATE and FAIL:
+    print('  (업데이트: 출시된 버전의 앱 정보·연령 등급은 수정할 수 없어 건너뜀)'); FAIL.clear()
 # 버전
 print('[버전]')
 if os.environ.get('CANCEL_WAITING') == '1':   # 이미 심사 대기 중인 제출을 취소해 버전을 다시 편집 가능하게
