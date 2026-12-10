@@ -1,0 +1,38 @@
+# Google Play 트랙 상태를 읽기만 한다(아무것도 바꾸지 않음). 손으로만 실행한다.
+# 구글 검토 진행 여부 자체는 API에 안 나오므로, 트랙에 올라간 버전과 상태만 보여 준다.
+name: android-status
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Google 로그인 (키 없이, 이 저장소 전용)
+        id: gauth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/113500805439/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: play-upload@recipop-ci.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: 트랙 상태 읽기
+        env:
+          TOKEN: ${{ steps.gauth.outputs.access_token }}
+        run: |
+          set -euo pipefail
+          API=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.mrbyun.recipop
+          AUTH="Authorization: Bearer $TOKEN"
+          EDIT=$(curl -sS --fail-with-body -X POST -H "$AUTH" "$API/edits" | jq -r .id)
+          for T in alpha internal production; do
+            echo "== $T"; curl -sS -H "$AUTH" "$API/edits/$EDIT/tracks/$T" | jq -c '.releases[]? | {name,status,versionCodes}'
+          done
+          echo "== 올라간 번들"; curl -sS -H "$AUTH" "$API/edits/$EDIT/bundles" | jq -c '.bundles[]? | {versionCode}'
+          curl -sS -X DELETE -H "$AUTH" "$API/edits/$EDIT" >/dev/null
