@@ -49,6 +49,14 @@ jobs:
           ADMOB_REFRESH_TOKEN: ${{ secrets.ADMOB_REFRESH_TOKEN }}
         run: python3 tools/status_report.py /tmp/auto-recipop.md
 
+      - name: 앱스토어 판매 숫자 읽기 (다운로드·인앱 결제·매출)
+        continue-on-error: true
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: /tmp/asc.p8
+        run: python3 tools/appstore_stats.py /tmp/appstore.json
+
       - name: status 저장소에 올리기
         env:
           STATUS_PUSH_TOKEN: ${{ secrets.STATUS_PUSH_TOKEN }}
@@ -60,6 +68,7 @@ jobs:
           fi
           git clone -q --depth 1 "https://x-access-token:${STATUS_PUSH_TOKEN}@github.com/mrbyun-bot/status.git" /tmp/status
           cp /tmp/auto-recipop.md /tmp/status/sessions/auto-recipop.md
+          if [ -s /tmp/appstore.json ]; then mkdir -p /tmp/status/board/stats && cp /tmp/appstore.json /tmp/status/board/stats/appstore.json; fi
           cd /tmp/status
           git config user.name "status-report"
           git config user.email "noreply@github.com"
