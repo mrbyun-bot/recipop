@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """앱스토어 판매 보고서(Sales and Trends)를 읽기만 해서 앱별 다운로드·인앱 결제·매출 숫자를 JSON 으로 만든다.
+앱별 심사 상태(버전, 심사 대기·심사 중·통과·판매 중 등)도 함께 읽는다.
 모든 앱(같은 개발자 계정)을 함께 센다. 출력 경로: 첫 번째 인자. 비밀 값은 적지 않는다."""
 import os, sys, json, time, gzip, io, datetime, urllib.request, urllib.error
 import jwt
@@ -101,7 +102,38 @@ for x in iap:
     if recent:
         a['iap_30d'] += units
 
-out = {'at': int(time.time()), 'through': (today - datetime.timedelta(days=1)).isoformat(), 'apps': list(apps.values())}
+# 앱별 심사 상태 (읽기만): 같은 개발자 계정의 모든 앱, 플랫폼별 최근 버전 몇 개
+def review_states():
+    h = {'Authorization': 'Bearer ' + TOK}
+    B = 'https://api.appstoreconnect.apple.com/v1'
+    res = {}
+    with urllib.request.urlopen(urllib.request.Request(B + '/apps?limit=200&fields[apps]=name,bundleId', headers=h), timeout=60) as r:
+        al = json.load(r)['data']
+    for ap in al:
+        try:
+            u = B + '/apps/%s/appStoreVersions?limit=10&fields[appStoreVersions]=versionString,appStoreState,appVersionState,platform,createdDate' % ap['id']
+            with urllib.request.urlopen(urllib.request.Request(u, headers=h), timeout=60) as r:
+                vs = json.load(r)['data']
+        except Exception as e:
+            errors.append('심사 상태 %s: %s' % (ap['id'], e))
+            continue
+        vv = []
+        for v in vs:
+            t = v['attributes']
+            vv.append({'v': t.get('versionString', ''), 'state': t.get('appVersionState') or t.get('appStoreState') or '',
+                       'store': t.get('appStoreState') or '', 'platform': t.get('platform') or '', 'created': t.get('createdDate') or ''})
+        vv.sort(key=lambda x: x['created'], reverse=True)
+        res[ap['id']] = {'name': ap['attributes'].get('name', ''), 'versions': vv[:6]}
+    return res
+
+
+try:
+    review = review_states()
+except Exception as e:
+    review = {}
+    errors.append('심사 상태: %s' % e)
+
+out = {'at': int(time.time()), 'through': (today - datetime.timedelta(days=1)).isoformat(), 'apps': list(apps.values()), 'review': review, 'review_at': int(time.time())}
 if errors:
     out['errors'] = errors[:5]
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, indent=1)
