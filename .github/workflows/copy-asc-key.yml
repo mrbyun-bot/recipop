@@ -1,0 +1,28 @@
+# 일회용: 애플 앱스토어 커넥트 키(같은 계정)를 찍몬(monstuff) 저장소 비밀 값으로 복사한다. 키 내용은 화면·로그에 나오지 않는다.
+name: copy-asc-key
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 찍몬 저장소에 쓸 권한 확인
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+        run: |
+          gh api repos/mrbyun-bot/monstuff/actions/secrets/public-key --jq .key_id >/dev/null || { echo "::error::GH_SECRETS_TOKEN 이 찍몬 저장소의 Secrets 를 쓸 수 없습니다"; exit 1; }
+      - name: 비밀 값 복사
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          [ -n "$P8" ] || { echo "::error::레시팝에 ASC_KEY_P8 이 없습니다"; exit 1; }
+          printf '%s' "$P8" | gh secret set ASC_KEY_P8 --repo mrbyun-bot/monstuff
+          printf '%s' "$KID" | gh secret set ASC_KEY_ID --repo mrbyun-bot/monstuff
+          printf '%s' "$ISS" | gh secret set ASC_ISSUER_ID --repo mrbyun-bot/monstuff
+          echo "복사 완료: ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID (내용은 출력하지 않음)"
