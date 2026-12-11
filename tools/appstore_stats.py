@@ -137,4 +137,5 @@ out = {'at': int(time.time()), 'through': (today - datetime.timedelta(days=1)).i
 if errors:
     out['errors'] = errors[:5]
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, indent=1)
-print(json.dumps(out, ensure_ascii=False)[:1500])
+# 이 저장소는 공개라 실행 기록(로그)을 누구나 볼 수 있습니다. 매출·다운로드 숫자는 파일로만 남기고 로그에는 찍지 않습니다.
+print('앱 %d개 숫자 기록 완료 (내용은 로그에 출력하지 않음)' % len(out['apps']))

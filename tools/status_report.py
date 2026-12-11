@@ -99,4 +99,5 @@ with open(OUT, 'w', encoding='utf-8') as f:
     f.write('## 막힌 곳\n' + ('\n'.join('- ' + l for l in lines_block) or '- 없음') + '\n\n')
     f.write('## 수익·비용 메모\n- 아직 수익 없음\n\n')
     f.write('## 위치\n- 저장소: github.com/mrbyun-bot/recipop, 워크플로 status-report\n')
-print(open(OUT, encoding='utf-8').read())
+# 공개 저장소의 실행 기록에 매출·심사 내용이 남지 않도록 본문은 출력하지 않는다
+print('기록 파일 만듦: %d줄' % len(open(OUT, encoding='utf-8').read().splitlines()))

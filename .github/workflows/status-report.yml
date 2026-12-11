@@ -62,8 +62,7 @@ jobs:
           STATUS_PUSH_TOKEN: ${{ secrets.STATUS_PUSH_TOKEN }}
         run: |
           if [ -z "$STATUS_PUSH_TOKEN" ]; then
-            echo "::warning::STATUS_PUSH_TOKEN 이 없어 상황판에 올리지 못했습니다. 기록 내용만 아래에 출력합니다."
-            cat /tmp/auto-recipop.md
+            echo "::warning::STATUS_PUSH_TOKEN 이 없어 상황판에 올리지 못했습니다. (공개 저장소라 기록 내용은 로그에 출력하지 않습니다)"
             exit 0
           fi
           git clone -q --depth 1 "https://x-access-token:${STATUS_PUSH_TOKEN}@github.com/mrbyun-bot/status.git" /tmp/status
