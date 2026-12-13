@@ -972,7 +972,7 @@ function openMenu() {
     '<button class="cta alt" type="button" id="mLog">' + T('sendLog') + '</button>' +
     '<span class="mlabel">' + T('lang') + '</span>' + seg(Object.entries(L.LANGS), L.LANG, 'lang') +
     '<span class="mlabel">' + T('food') + '</span>' + seg(Object.keys(L.PACKS_N).map(k => [k, L.PACKS_N[k][L.LANG]]), L.PACK, 'pack') +
-    '<button class="cta alt" type="button" id="mHow">' + T('howto') + '</button><button class="cta alt" type="button" id="mReset">' + T('reset') + '</button><p class="note">' + T('title') + ' · ' + T('ver') + '</p>';
+    '<button class="cta alt" type="button" id="mHow">' + T('howto') + '</button><button class="cta alt" type="button" id="mReset">' + T('reset') + '</button><p class="note">' + T('title') + ' · ' + T('ver') + (window.APP_CONFIG && window.APP_CONFIG.BUILD_INFO ? '<br>' + window.APP_CONFIG.BUILD_INFO : '') + '</p>';
   open('menuM');
   $('mSnd').onclick = () => { S.sound = !S.sound; save(); $('mSnd').textContent = T('sound') + ' · ' + (S.sound ? T('on') : T('off')); };
   $('mMus').onclick = () => { S.music = S.music === false; save(); $('mMus').textContent = T('music') + ' · ' + (S.music !== false ? T('on') : T('off')); BGM.sync(); };

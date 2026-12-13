@@ -89,7 +89,9 @@ jobs:
             ADS="ADS_TEST:true,"
             echo "GAD_APP_ID=ca-app-pub-3940256099942544~1458002511" >> "$GITHUB_ENV"
           fi
-          echo "window.APP_SECRETS={${ADS}REVENUECAT_IOS:'${RC_IOS_KEY}'};" > public/config.secret.js
+          if [ "${{ inputs.real_ads }}" = "true" ]; then TAIL="${ADMOB_IOS_BANNER: -4}"; else TAIL="test"; fi
+          INFO="v${{ inputs.version }} (${{ github.run_number }}+100) · ads:${TAIL}"
+          echo "window.APP_SECRETS={${ADS}BUILD_INFO:'${INFO}',REVENUECAT_IOS:'${RC_IOS_KEY}'};" > public/config.secret.js
           [ -n "$RC_IOS_KEY" ] && echo "결제 키 있음" || echo "::warning::RC_IOS_KEY 없음: 결제가 꺼진 빌드입니다."
 
       - name: 웹 게임 빌드 → iOS 프로젝트 만들기
