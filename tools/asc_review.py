@@ -21,9 +21,9 @@ FAIL = []
 VERSION = os.environ.get('VERSION') or '1.0'   # 새 업데이트는 1.0.1 처럼 지정
 UPDATE = VERSION != '1.0'
 WHATS = {   # 업데이트 때만 쓰는 '이번 버전의 새로운 기능'
-    'ko': '• 처음 시작하면 직접 눌러 보며 배우는 튜토리얼이 생겼어요 (레시피북 요리까지)\n• 하루 시작 전에 고르는 아이템 안내를 더 쉽게 바꿨어요\n• 게임 화면에서 적용 중인 아이템이 보여요\n• 실패하면 아이템을 쓰고 다시 도전하도록 안내해요\n• 앱이 열리지 않을 때 다시 시도할 수 있는 화면을 추가했어요\n• 게임센터 로그인 안정화',
-    'en-US': '• A new hands-on tutorial teaches you the game step by step, including real cooking from the recipe book\n• Clearer item guide before each day\n• Active items are now shown on the game screen\n• After a failed day, you are guided to retry with items\n• New recovery screen if the app is slow to open\n• Game Center sign-in fix',
-    'ja': '• 実際に操作して覚えられるチュートリアルを追加（レシピブックでの調理まで）\n• 一日の前に選べるアイテムの説明をわかりやすくしました\n• ゲーム画面で使用中のアイテムが見えるようになりました\n• 失敗したときにアイテムを使って再挑戦できるよう案内します\n• アプリがなかなか開かないときの復旧画面を追加\n• Game Centerのログインを安定化',
+    'ko': '• 광고가 정상적으로 표시되도록 고쳤어요\n• 설정 화면에서 앱 버전을 확인할 수 있어요',
+    'en-US': '• Fixed an issue so ads display correctly\n• You can now see the app version in Settings',
+    'ja': '• 広告が正しく表示されるように修正しました\n• 設定画面でアプリのバージョンを確認できます',
 }
 
 
