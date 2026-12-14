@@ -107,13 +107,18 @@ jobs:
             for n in ADMOB_ANDROID_APP_ID ADMOB_ANDROID_BANNER ADMOB_ANDROID_INTERSTITIAL ADMOB_ANDROID_REWARDED; do
               if [ -z "${!n}" ]; then echo "::error::real_ads 를 켰지만 $n 비밀 값이 없습니다."; exit 1; fi
             done
+            for n in ADMOB_ANDROID_BANNER ADMOB_ANDROID_INTERSTITIAL ADMOB_ANDROID_REWARDED; do
+              case "${!n}" in ca-app-pub-*/*) ;; *) echo "::error::$n 값이 광고 단위 ID 형식(ca-app-pub-…/…)이 아닙니다. 이름이 아니라 번호를 넣어 주세요."; exit 1;; esac
+            done
             ADS="ADS_TEST:false,ADS_ANDROID:{banner:'$ADMOB_ANDROID_BANNER',interstitial:'$ADMOB_ANDROID_INTERSTITIAL',rewarded:'$ADMOB_ANDROID_REWARDED'},"
             echo "GAD_APP_ID=$ADMOB_ANDROID_APP_ID" >> "$GITHUB_ENV"
           else
             ADS="ADS_TEST:true,"
             echo "GAD_APP_ID=ca-app-pub-3940256099942544~3347511713" >> "$GITHUB_ENV"
           fi
-          echo "window.APP_SECRETS={${ADS}REVENUECAT_ANDROID:'${RC_ANDROID_KEY}'};" > public/config.secret.js
+          if [ "${{ inputs.real_ads }}" = "true" ]; then TAIL="${ADMOB_ANDROID_BANNER: -4}"; else TAIL="test"; fi
+          INFO="v${{ inputs.version }} ($((100 + VERSION_CODE))) · ads:${TAIL}"
+          echo "window.APP_SECRETS={${ADS}BUILD_INFO:'${INFO}',REVENUECAT_ANDROID:'${RC_ANDROID_KEY}'};" > public/config.secret.js
           [ -n "$RC_ANDROID_KEY" ] && echo "결제 키 있음" || echo "::warning::RC_ANDROID_KEY 없음: 결제가 꺼진 빌드입니다."
 
       - name: 웹 게임 빌드 → Android 프로젝트 만들기

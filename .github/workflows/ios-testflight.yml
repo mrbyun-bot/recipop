@@ -83,6 +83,9 @@ jobs:
             for n in ADMOB_IOS_APP_ID ADMOB_IOS_BANNER ADMOB_IOS_INTERSTITIAL ADMOB_IOS_REWARDED; do
               if [ -z "${!n}" ]; then echo "::error::real_ads 를 켰지만 $n 비밀 값이 없습니다."; exit 1; fi
             done
+            for n in ADMOB_IOS_BANNER ADMOB_IOS_INTERSTITIAL ADMOB_IOS_REWARDED; do
+              case "${!n}" in ca-app-pub-*/*) ;; *) echo "::error::$n 값이 광고 단위 ID 형식(ca-app-pub-…/…)이 아닙니다. 이름이 아니라 번호를 넣어 주세요."; exit 1;; esac
+            done
             ADS="ADS_TEST:false,ADS_IOS:{banner:'$ADMOB_IOS_BANNER',interstitial:'$ADMOB_IOS_INTERSTITIAL',rewarded:'$ADMOB_IOS_REWARDED'},"
             echo "GAD_APP_ID=$ADMOB_IOS_APP_ID" >> "$GITHUB_ENV"
           else
