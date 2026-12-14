@@ -12,6 +12,10 @@ jobs:
           BAN: ${{ secrets.ADMOB_IOS_BANNER }}
           INT: ${{ secrets.ADMOB_IOS_INTERSTITIAL }}
           REW: ${{ secrets.ADMOB_IOS_REWARDED }}
+          AAPP: ${{ secrets.ADMOB_ANDROID_APP_ID }}
+          ABAN: ${{ secrets.ADMOB_ANDROID_BANNER }}
+          AINT: ${{ secrets.ADMOB_ANDROID_INTERSTITIAL }}
+          AREW: ${{ secrets.ADMOB_ANDROID_REWARDED }}
         run: |
           chk() { n="$1"; v="$2"; sep="$3"; want="$4"
             [ -z "$v" ] && { echo "$n: 비어 있음"; return; }
@@ -19,6 +23,10 @@ jobs:
             has_sp=NO; case "$v" in *" "*|*$'\n'*|*$'\r'*) has_sp=YES;; esac
             tail4="${v: -4}"; [ "$tail4" = "$want" ] && m=일치 || m="불일치(끝 ${tail4})"
             echo "$n: 형식=$fmt 공백섞임=$has_sp 길이=${#v} 끝4자리=$m"; }
+          chk 안드로이드앱ID "$AAPP" '~' 7793
+          chk 안드로이드배너 "$ABAN" '/' ____
+          chk 안드로이드전면 "$AINT" '/' ____
+          chk 안드로이드보상형 "$AREW" '/' ____
           chk 앱ID "$APP" '~' 8433
           chk 배너 "$BAN" '/' 9023
           chk 전면 "$INT" '/' 1292
