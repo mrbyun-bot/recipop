@@ -134,6 +134,11 @@ jobs:
           $PB -c "Add :GADApplicationIdentifier string $GAD_APP_ID" $P
           $PB -c "Add :NSUserTrackingUsageDescription string 맞춤 광고를 보여 드리고 게임을 무료로 운영하기 위해 사용해요." $P || true
           $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          $PB -c "Delete :CFBundleLocalizations" $P 2>/dev/null || true
+          $PB -c "Add :CFBundleLocalizations array" $P
+          $PB -c "Add :CFBundleLocalizations:0 string ko" $P
+          $PB -c "Add :CFBundleLocalizations:1 string en" $P
+          $PB -c "Add :CFBundleLocalizations:2 string ja" $P
           $PB -c "Add :CFBundleDisplayName string Recipop" $P 2>/dev/null || $PB -c "Set :CFBundleDisplayName Recipop" $P
           $PB -c "Add :SKAdNetworkItems array" $P || true
           $PB -c "Add :SKAdNetworkItems:0 dict" $P
