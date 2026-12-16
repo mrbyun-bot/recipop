@@ -21,9 +21,9 @@ FAIL = []
 VERSION = os.environ.get('VERSION') or '1.0'   # 새 업데이트는 1.0.1 처럼 지정
 UPDATE = VERSION != '1.0'
 WHATS = {   # 업데이트 때만 쓰는 '이번 버전의 새로운 기능'
-    'ko': '• 한국어·영어·일본어를 지원해요\n• 기기 언어에 맞춰 게임 언어가 자동으로 바뀌어요',
-    'en-US': '• Now supports Korean, English and Japanese\n• The game language follows your device language',
-    'ja': '• 韓国語・英語・日本語に対応しました\n• 端末の言語に合わせてゲームの言語が切り替わります',
+    'ko': '• 블록 모양을 다듬어 더 편하게 즐길 수 있어요',
+    'en-US': '• Refined the block shapes for a smoother game',
+    'ja': '• ブロックの形を調整して、より遊びやすくなりました',
 }
 
 
