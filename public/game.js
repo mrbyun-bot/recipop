@@ -12,7 +12,7 @@ const img = k => { const t = tintV(k); return t[0] + ';--t2:' + t[1] + ';--t3:' 
 const STAR = on => '<svg viewBox="0 0 24 24" class="' + (on ? 'on' : 'off') + '" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z" fill="#FFC93A" stroke="#D99A12" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 const R = id => RECIPES.find(r => r.id === id);
 const app = $('app');
-const BASE = ['#', '##', '###', '####', '#####', '##/##', '###/###', '###/###/###', '#./##', '#../###', '#../#../###', '###/.#.', '.##/##.', '##./.##', '#.../####', '#./#./##', '.#./###/.#.', '#./##/.#', '##/#./#.'];
+const BASE = ['#', '##', '###', '####', '##/##', '###/###', '###/###/###', '#./##', '#../###', '###/.#.', '.##/##.', '##./.##', '#./#./##', '#./##/.#', '##/#./#.']; // 5칸 블록은 뺌
 const SHAPES = (() => {
   const toCells = s => { const c = []; s.split('/').forEach((row, y) => row.split('').forEach((ch, x) => { if (ch === '#') c.push([x, y]); })); return c; };
   const norm = c => { const mx = Math.min(...c.map(p => p[0])), my = Math.min(...c.map(p => p[1])); return c.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
