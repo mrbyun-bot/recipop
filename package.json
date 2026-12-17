@@ -24,7 +24,7 @@
     "@fontsource/fredoka": "latest",
     "@fontsource/m-plus-rounded-1c": "latest",
     "@noonnu/cafe24-ssurround": "0.1.0",
-    "@revenuecat/purchases-capacitor": "latest",
+    "@revenuecat/purchases-capacitor": "15.3.0",
     "pretendard": "latest"
   },
   "devDependencies": {
