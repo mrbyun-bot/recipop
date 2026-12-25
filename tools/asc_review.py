@@ -21,9 +21,9 @@ FAIL = []
 VERSION = os.environ.get('VERSION') or '1.0'   # 새 업데이트는 1.0.1 처럼 지정
 UPDATE = VERSION != '1.0'
 WHATS = {   # 업데이트 때만 쓰는 '이번 버전의 새로운 기능'
-    'ko': '• 블록 모양을 다듬어 더 편하게 즐길 수 있어요',
-    'en-US': '• Refined the block shapes for a smoother game',
-    'ja': '• ブロックの形を調整して、より遊びやすくなりました',
+    'ko': '• 앱을 켤 때 빈 화면이 나올 수 있던 문제를 고쳤어요',
+    'en-US': '• Fixed an issue that could leave a blank screen at launch',
+    'ja': '• 起動時に画面が空白になることがある問題を修正しました',
 }
 
 
