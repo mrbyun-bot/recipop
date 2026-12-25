@@ -131,7 +131,9 @@ function gcCheck() {
 }
 function freshSave() { return { day: 1, stars: {}, coins: 200, made: {}, cooked: {}, preview: {}, boost: { clean: 1, regular: 1 }, noAds: false, allBook: false, sound: true, best: 0, hideIntro: '', clears: 0, adCoin: { d: '', n: 0 }, att: { n: 0, last: '' }, starter: false, pass: { left: 0, last: '' }, run: null }; }
 function save() { try { S.run = RUN; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
-function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); RUN = S.run; if (S.tutV !== 1) S.tutDone = 0; return; } } catch (e) {} S = freshSave(); RUN = null; }
+/* 저장 값이 깨져 있으면(null·숫자 아님) 그 항목만 기본값으로 되돌림 — 홈 화면이 그려지다 멈추지 않게 */
+function fixSave() { const f = freshSave(); Object.keys(f).forEach(k => { const v = f[k]; if (typeof v === 'number' ? !Number.isFinite(S[k]) : v && typeof v === 'object' && (!S[k] || typeof S[k] !== 'object')) { try { LOG.err('save', k); } catch (e) {} S[k] = v; } }); }
+function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); fixSave(); RUN = S.run; if (S.tutV !== 1) S.tutDone = 0; return; } } catch (e) {} S = freshSave(); RUN = null; }
 
 /* ---------------- 레벨 ---------------- */
 function stageOfDay(d) { let i = 0; window.STAGE_DAY.forEach((s, j) => { if (d >= s && j < STAGES.length) i = j; }); return i; }

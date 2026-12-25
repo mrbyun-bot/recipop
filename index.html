@@ -203,9 +203,10 @@
   window.addEventListener('error', function (e) { errs.push((e.message || 'error') + (e.lineno ? ' @' + e.lineno : '')); });
   window.addEventListener('unhandledrejection', function (e) { errs.push('promise: ' + (e.reason && e.reason.message || e.reason)); });
   setTimeout(function () {
-    if (window.__booted && !window.__bootErr) return;
+    /* 홈·게임 화면이 하나라도 켜져 있으면 정상. 아니면 빈 화면 대신 오류 내용을 보여 줌 */
+    var on = /\bs-(home|level|play)\b/.test(document.getElementById('app').className);
+    if (window.__booted && on) return;
     var L = document.getElementById('loader'); if (L && window.__booted) { L.remove(); }
-    if (window.__booted && window.__bootErr) return;
     var d = document.createElement('div'); d.id = 'bootfail';
     d.innerHTML = '<b>앱을 여는 데 시간이 걸리고 있어요</b><p>잠시 기다려도 안 열리면 아래 버튼을 눌러 주세요.</p><button id="bfRetry" type="button">다시 시도</button><button id="bfReset" class="sub" type="button">저장 지우고 새로 시작</button><code></code>';
     d.querySelector('code').textContent = (errs.concat(window.__bootErr ? [window.__bootErr] : [])).slice(0, 3).join(' | ');
