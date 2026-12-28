@@ -25,8 +25,9 @@ final class SimCheck: XCTestCase {
   func ready() { let t = Date(); while Date().timeIntervalSince(t) < 40 { if app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'e2e:' AND NOT label CONTAINS '아직'")).firstMatch.exists { return }; alertOnce(); wait(1) } }
   func alertOnce() { let a = sb.alerts.firstMatch; if a.exists { a.buttons.element(boundBy: 0).tap() } }
   @discardableResult func tap(_ text: String) -> Bool {
-    let e = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    guard e.waitForExistence(timeout: 6) else { print("E2E \(scn) 못 찾음: \(text)"); return false }
+    let q = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text))
+    guard q.firstMatch.waitForExistence(timeout: 6) else { print("E2E \(scn) 못 찾음: \(text)"); return false }
+    let e = q.allElementsBoundByIndex.first { $0.isHittable } ?? q.firstMatch   // 뒤에 숨은 같은 이름 버튼은 건너뜀
     if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
     return true
   }
@@ -40,8 +41,8 @@ final class SimCheck: XCTestCase {
     if env["MODE"] == "full" {
       tap("shop"); wait(8); shot("2shop"); tap("close"); wait(1.5)
       tap("settings"); wait(1.5); app.swipeUp(); wait(1); shot("3menu")
-      tap("태국식"); wait(9); shot("4thai")
-      tap("settings"); wait(1.5); app.swipeUp(); wait(1); tap("한식"); wait(9); shot("5back")
+      tap("태국식"); wait(12); shot("4thai")
+      tap("settings"); wait(1.5); app.swipeUp(); wait(1); tap("한식"); wait(12); shot("5back")
     }
     tap(env["PLAY"]!); wait(3); shot("6level")
     tap(env["GO"]!); wait(4); shot("7play")
