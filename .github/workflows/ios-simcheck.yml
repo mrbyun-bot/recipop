@@ -43,7 +43,7 @@ jobs:
         run: |
           which xcodegen || brew install xcodegen
           (cd tools/simcheck && xcodegen generate)
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')];c.sort(key=lambda t:([int(n) for n in t[0].split('iOS-')[1].split('-')],'Pro' in t[1]['name'] and 'Max' not in t[1]['name']));print(c[-1][1]['udid'],file=sys.stdout);print(c[-1][0],c[-1][1]['name'],file=sys.stderr)")
+          UDID=$(python3 tools/simcheck/pick.py)
           export UDID; xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b | tail -1
           xcodebuild build-for-testing -project tools/simcheck/SimCheck.xcodeproj -scheme SimCheck -destination "id=$UDID" -derivedDataPath build/tt 2>&1 | grep -E "error:|TEST BUILD" 
           export XCTR=$(ls build/tt/Build/Products/*.xctestrun)
