@@ -241,7 +241,18 @@
     ja: { tools: '道具', ingCk: '材料 · そろったらタップ', how: 'やりかた', done: 'できあがりのサイン', warn: '気をつけて', ready: 'まずは準備', tapWord: '下線の言葉をタップすると意味が出ます' }
   };
 
-  function lang(L) { return L === 'en' || L === 'ja' ? L : 'ko'; }
+  /* 추가 언어(window.COOK_EXT)를 기존 사전에 합침. 빠진 조리법은 그 언어에서 찾지 않음 */
+  const EXT = window.COOK_EXT || {};
+  Object.keys(EXT).forEach(l => {
+    const x = EXT[l], src = K;
+    Object.keys(src).forEach(k => { const t = x.K[k]; src[k].kw[l] = t ? t.kw : /(?!)/; src[k][l] = t ? { how: t.how, done: t.done, warn: t.warn } : { how: [] }; if (t && t.heat) (src[k].heatL = src[k].heatL || {})[l] = t.heat; });
+    Object.keys(HEAT).forEach(k => { HEAT[k][l] = x.heat[k][0]; HEAT[k].d[l] = x.heat[k][1]; });
+    HEATKW.forEach(([k, m]) => { m[l] = x.heatkw[k]; });
+    GLOSS[l] = x.gloss; MEAS[l] = x.meas; MBOX[l] = x.mbox; UI[l] = x.ui;
+    Object.keys(WARN).forEach(k => { WARN[k][l] = x.warn[k] || WARN[k].en; });
+    Object.keys(TOOLS).forEach(k => { TOOLS[k][l] = x.tools[k] || TOOLS[k].en; });
+  });
+  function lang(L) { return L === 'en' || L === 'ja' || EXT[L] ? L : 'ko'; }
   function detect(text, L, ctx) {
     const l = lang(L), out = [];
     ORDER.forEach(k => { const re = K[k].kw[l]; if (re && re.test(text)) out.push(k); });
@@ -258,7 +269,7 @@
   function heatOf(text, L, techs) {
     const l = lang(L);
     for (const [k, m] of HEATKW) if (m[l].test(text)) return k;
-    for (const t of techs) if (K[t].heat) return K[t].heat;
+    for (const t of techs) if (K[t].heat) return (K[t].heatL && K[t].heatL[l]) || K[t].heat;
     return null;
   }
   function step(text, L, ctx) {
@@ -271,7 +282,7 @@
   function tools(texts, ingAll, L) {
     const l = lang(L), set = [];
     texts.forEach(t => detect(t, L).forEach(k => (K[k].tools || []).forEach(x => { if (!set.includes(x)) set.push(x); })));
-    const meas = /큰술|작은술|tbsp|tsp|大さじ|小さじ/i;
+    const meas = /큰술|작은술|tbsp|tsp|大さじ|小さじ|大匙|小匙/i;
     if (ingAll.some(a => meas.test(a[1] || '')) && !set.includes('spoon')) set.push('spoon');
     return set.map(k => TOOLS[k][l]);
   }

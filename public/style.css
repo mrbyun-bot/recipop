@@ -7,7 +7,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;background:#17283A}
 body{font-family:var(--fd);color:var(--ink);-webkit-font-smoothing:antialiased}
 html[lang=en]{--fd:Fredoka,Pretendard,sans-serif}html[lang=en] body{font-weight:600}
-html.ja{--fd:'M PLUS Rounded 1c',Pretendard,sans-serif;--fb:'M PLUS Rounded 1c',Pretendard,sans-serif}html.ja body{font-weight:800}
+html.ja{--fd:'M PLUS Rounded 1c',Pretendard,sans-serif;--fb:'M PLUS Rounded 1c',Pretendard,sans-serif}html.ja body{font-weight:800}html.zh{--fd:'PingFang TC','Noto Sans TC','Noto Sans CJK TC',sans-serif;--fb:'PingFang TC','Noto Sans TC','Noto Sans CJK TC',sans-serif}
 button{font:inherit;border:0;cursor:pointer;color:inherit;background:none;padding:0}
 svg{display:block}
 #app{position:relative;max-width:480px;height:100%;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;touch-action:none;background:#1E3347}

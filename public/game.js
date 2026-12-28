@@ -385,7 +385,7 @@ function coachIntro(done) {
 function coachAfter(done) {
   coach([
     { t: T('tpB1T'), d: T('tpB1D') },
-    { t: T('tpB2T'), d: T('tpB2D') },
+    { t: T('tpB2T'), d: T('tpB2D', { a: ING[RECIPES[0].need[0]].n, b: ING[RECIPES[0].need[1]].n, d: RECIPES[0].n }) },
     { t: T('tpB3T'), d: T('tpB3D'), hl: () => [$('ord0'), $('ord1'), $('pFill') && $('pFill').parentElement] },
     { t: T('co4T'), d: T('co4D') },
     { t: T('tpItT'), d: T('tpItD'), x: () => '<div class="citems"><div class="ci">' + BICON.clean + '<b>' + T('bClean') + '</b><span>' + T('bCleanD') + '</span></div><div class="ci">' + BICON.regular + '<b>' + T('bReg') + '</b><span>' + T('bRegD') + '</span></div></div>' },
@@ -700,7 +700,7 @@ function renderBook() {
     return '<button class="card' + (made ? '' : ' lock') + '" type="button" data-id="' + r.id + '">' + window.dishSVG(r.art, i + 1, 'art') + '<span class="nm">' + (made || S.allBook ? r.n : '???') + '</span><span class="cnt">' + (made ? T('madeN', { n: made }) : STAGES[stageOf(r)].n) + '</span>' + (S.cooked[r.id] ? '<span class="ck">' + T('cookedBadge') + '</span>' : '') + '</button>'; }).join('');
   $('bookGrid').querySelectorAll('.card').forEach(c => c.onclick = () => openRecipe(c.dataset.id));
 }
-const fmt = s => { const m = Math.floor(s / 60), r = s % 60; return L.LANG === 'en' ? (m ? m + ' min' : '') + (r ? ' ' + r + ' s' : '') : L.LANG === 'ja' ? (m ? m + '分' : '') + (r ? r + '秒' : '') : (m ? m + '분' : '') + (r ? ' ' + r + '초' : ''); };
+const fmt = s => { const m = Math.floor(s / 60), r = s % 60; return L.LANG === 'en' ? (m ? m + ' min' : '') + (r ? ' ' + r + ' s' : '') : L.LANG === 'zh' ? (m ? m + '分鐘' : '') + (r ? r + '秒' : '') : L.LANG === 'ja' ? (m ? m + '分' : '') + (r ? r + '秒' : '') : (m ? m + '분' : '') + (r ? ' ' + r + '초' : ''); };
 function openRecipe(id) {
   const r = R(id), x = r.real, can = S.made[id] || S.allBook || S.preview[id] || id === todayDish().id;
   let h = '<div class="shead"><h2>' + (can ? r.n : '???') + '</h2>' + X('recM') + '</div><div class="hero">' + window.dishSVG(r.art, 5) + '</div>';
@@ -999,6 +999,7 @@ const TIPS = {
   en: ['Stocking the fridge…', 'Chopping onions…', 'Cracking eggs…', 'Simmering the broth…', 'Preheating the pan…', 'Slicing green onions…', 'Taste-testing…', 'Fluffing the rice…', 'Looking for the pot lid…', 'Flipping through recipes…', 'Lining up ingredients…', 'Patting the tofu dry…', 'Checking on the kimchi…', 'Adding a drop of sesame oil…', 'Mincing garlic…', 'Tying the apron…', 'Getting ready for guests…', 'Adjusting the heat…', 'Polishing spoons…', 'Spreading tasty smells…'],
   ja: ['冷蔵庫をつめています…', '玉ねぎを切っています…', '卵を割っています…', 'だしをとっています…', 'フライパンを温めています…', 'ねぎを刻んでいます…', '味見しています…', 'ごはんを蒸らしています…', '鍋のふたを探しています…', 'レシピをめくっています…', '材料を並べています…', '豆腐の水気をきっています…', 'キムチの具合を見ています…', 'ごま油をひとたらし…', 'にんにくをみじん切り中…', 'エプロンをしめています…', '食卓をととのえ中…', '火加減を調整しています…', 'スプーンをみがいています…', 'いいにおいを広げています…']
 };
+Object.assign(TIPS, window.TIPS_EXT || {});
 function tipCycle(el) {
   /* 로딩 한 번에 문구 하나: 매번 무작위, 바로 전 문구와는 겹치지 않게 */
   const list = TIPS[L.LANG] || TIPS.ko; let i;

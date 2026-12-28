@@ -27,11 +27,11 @@ import './fonts.js';
     const sf = Purchases.getStorefront ? await Purchases.getStorefront() : null;
     const cc = sf && (sf.countryCode || (sf.storefront && sf.storefront.countryCode));
     if (cc) {
-      const iso = cc.length === 3 ? ({ KOR: 'KR', USA: 'US', JPN: 'JP' }[cc] || '') : cc;
+      const iso = cc.length === 3 ? ({ KOR: 'KR', USA: 'US', JPN: 'JP', TWN: 'TW', HKG: 'HK', MAC: 'MO' }[cc] || '') : cc;
       window.__STORE_COUNTRY = iso;
       const pref = JSON.parse(localStorage.getItem('fp-locale') || '{}');
-      if (!localStorage.getItem('fp-sc-done') && !pref.lang && !pref.pack && ['KR', 'US', 'JP'].includes(iso) && window.LOCALE && window.LOCALE.PACK !== iso) {
-        localStorage.setItem('fp-sc-done', '1'); window.LOCALE.set(null, iso); return;
+      if (!localStorage.getItem('fp-sc-done') && !pref.lang && !pref.pack && window.LOCALE && window.LOCALE.PACK_OF[iso] && window.LOCALE.PACK !== window.LOCALE.PACK_OF[iso]) {
+        localStorage.setItem('fp-sc-done', '1'); window.LOCALE.set(null, window.LOCALE.PACK_OF[iso]); return;
       }
       localStorage.setItem('fp-sc-done', '1');
     }
