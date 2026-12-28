@@ -1,0 +1,54 @@
+name: ios-simcheck
+# 아이폰 시뮬레이터에 앱을 깔고 실제로 눌러 보는 점검(스토어에는 아무것도 올리지 않음, 시험 광고만 사용)
+on:
+  workflow_dispatch:
+  push:
+    branches: [world-food]
+    paths: [.github/workflows/ios-simcheck.yml, tools/simcheck/**]
+permissions: { contents: read }
+concurrency: { group: ios-simcheck, cancel-in-progress: true }
+jobs:
+  sim:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: 새 웹·옛 웹(1.0.6) 빌드
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)/Contents/Developer"; xcodebuild -version
+          npm install --no-audit --no-fund --legacy-peer-deps
+          git worktree add ../old e1af380 && ln -s "$PWD/node_modules" ../old/node_modules && (cd ../old && npm run build)
+          npm run build; npx cap add ios; npx cap sync ios
+          AD=ios/App/App/AppDelegate.swift
+          perl -0pi -e 's/import UIKit\n/import UIKit\nimport GameKit\n/' "$AD"; cat tools/native/GameCenterPlugin.swift >> "$AD"
+          perl -0pi -e 's/CAPBridgeViewController\(\)/AppViewController()/' ios/App/App/CapacitorView.swift
+      - name: Info.plist (TestFlight 빌드와 같은 언어 목록, 시험 광고 ID)
+        run: |
+          P=ios/App/App/Info.plist; PB=/usr/libexec/PlistBuddy
+          $PB -c "Add :GADApplicationIdentifier string ca-app-pub-3940256099942544~1458002511" $P
+          $PB -c "Add :NSUserTrackingUsageDescription string 시험" $P
+          grep 'CFBundleLocalizations' .github/workflows/ios-testflight.yml | sed "s/^ *//" > /tmp/loc.sh
+          PB=$PB P=$P bash /tmp/loc.sh || true
+          $PB -c "Print :CFBundleLocalizations" $P
+      - name: 시뮬레이터용 앱 빌드
+        run: |
+          mkdir -p build; if [ -d ios/App/App.xcworkspace ]; then S="-workspace ios/App/App.xcworkspace"; else S="-project ios/App/App.xcodeproj"; fi
+          set -o pipefail
+          xcodebuild build $S -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGN_IDENTITY=- PRODUCT_BUNDLE_IDENTIFIER=com.mrbyun.recipop MARKETING_VERSION=1.1.0 TARGETED_DEVICE_FAMILY=1 2>&1 | tee build/app.log | tail -5 || { grep -n "error:" build/app.log | head; exit 1; }
+      - name: 시뮬레이터 켜고 점검
+        env: { RC_IOS_KEY: "${{ secrets.RC_IOS_KEY }}" }
+        run: |
+          which xcodegen || brew install xcodegen
+          (cd tools/simcheck && xcodegen generate)
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[(k,x) for k in d if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')];c.sort(key=lambda t:([int(n) for n in t[0].split('iOS-')[1].split('-')],'Pro' in t[1]['name'] and 'Max' not in t[1]['name']));print(c[-1][1]['udid'],file=sys.stdout);print(c[-1][0],c[-1][1]['name'],file=sys.stderr)")
+          export UDID; xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b | tail -1
+          xcodebuild build-for-testing -project tools/simcheck/SimCheck.xcodeproj -scheme SimCheck -destination "id=$UDID" -derivedDataPath build/tt 2>&1 | grep -E "error:|TEST BUILD" 
+          export XCTR=$(ls build/tt/Build/Products/*.xctestrun)
+          APP=$(ls -d build/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          bash tools/simcheck/run.sh "$APP" "$PWD/dist" "$PWD/../old/dist" | tee /tmp/shots.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: simshots, path: /tmp/shots, retention-days: 3 }

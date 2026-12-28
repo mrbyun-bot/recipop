@@ -1,0 +1,12 @@
+name: SimCheck
+options: { bundleIdPrefix: com.mrbyun.simcheck, deploymentTarget: { iOS: "16.0" } }
+targets:
+  SimCheck:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SimCheck.swift]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: YES, CODE_SIGN_IDENTITY: "-", SWIFT_VERSION: "5.0" } }
+schemes:
+  SimCheck:
+    build: { targets: { SimCheck: [test] } }
+    test: { targets: [SimCheck] }
