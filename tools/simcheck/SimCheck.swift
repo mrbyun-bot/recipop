@@ -29,7 +29,7 @@ final class SimCheck: XCTestCase {
   }
   func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 
-  func testRun() {
+  func testScenario() {
     app.launchArguments = ["-AppleLanguages", "(\(env["LG"] ?? "ko"))", "-AppleLocale", env["LC"] ?? "ko_KR"]
     app.launch(); alerts(); wait(4); shot("1home")
     if env["MODE"] == "seed" { wait(2); app.terminate(); return }

@@ -46,9 +46,12 @@ jobs:
           UDID=$(python3 tools/simcheck/pick.py)
           export UDID; xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b | tail -1
           xcodebuild build-for-testing -project tools/simcheck/SimCheck.xcodeproj -scheme SimCheck -destination "id=$UDID" -derivedDataPath build/tt 2>&1 | grep -E "error:|TEST BUILD" 
-          export XCTR=$(ls build/tt/Build/Products/*.xctestrun)
+          export XCTR=$(ls "$PWD"/build/tt/Build/Products/*.xctestrun); [ -f "$XCTR" ] || exit 1
           APP=$(ls -d build/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
-          bash tools/simcheck/run.sh "$APP" "$PWD/dist" "$PWD/../old/dist" | tee /tmp/shots.log
+          bash tools/simcheck/run.sh "$APP" "$PWD/dist" "$PWD/../old/dist" 
+          xcrun simctl shutdown $UDID
+          export UDID=$(python3 tools/simcheck/pick.py duo) DEV=duo_; xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b | tail -1
+          bash tools/simcheck/run.sh "$APP" "$PWD/dist" "$PWD/../old/dist"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: simshots, path: /tmp/shots, retention-days: 3 }
