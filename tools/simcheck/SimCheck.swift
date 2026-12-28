@@ -21,6 +21,9 @@ final class SimCheck: XCTestCase {
       wait(1)
     }
   }
+  /* 앱이 결제·광고 준비를 끝낼 때까지(최대 40초) */
+  func ready() { let t = Date(); while Date().timeIntervalSince(t) < 40 { if app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'e2e:' AND NOT label CONTAINS '아직'")).firstMatch.exists { return }; alertOnce(); wait(1) } }
+  func alertOnce() { let a = sb.alerts.firstMatch; if a.exists { a.buttons.element(boundBy: 0).tap() } }
   @discardableResult func tap(_ text: String) -> Bool {
     let e = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     guard e.waitForExistence(timeout: 6) else { print("E2E \(scn) 못 찾음: \(text)"); return false }
@@ -31,7 +34,7 @@ final class SimCheck: XCTestCase {
 
   func testScenario() {
     app.launchArguments = ["-AppleLanguages", "(\(env["LG"] ?? "ko"))", "-AppleLocale", env["LC"] ?? "ko_KR"]
-    app.launch(); alerts(); wait(4); shot("1home")
+    app.launch(); alerts(); ready(); wait(4); shot("1home")
     if env["MODE"] == "seed" { wait(2); app.terminate(); return }
     if env["MODE"] == "fresh" { tap(env["PLAY"]!); wait(3); shot("2tut"); return }
     if env["MODE"] == "full" {

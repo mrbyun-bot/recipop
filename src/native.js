@@ -9,6 +9,9 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { App } from '@capacitor/app';
 import './fonts.js';
 
+/* 결제·광고 서버가 늦거나 응답이 없어도 게임은 열리게, 기다리는 시간에 한도를 둠 */
+const lim = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('늦음: ' + what)), ms))]);
+
 (async () => {
   if (!Capacitor.isNativePlatform()) return;           // 브라우저에서는 데모 그대로
   if (!window.APP_CONFIG.REVENUECAT_IOS && !window.APP_CONFIG.REVENUECAT_ANDROID) console.warn("RevenueCat 키 없음: 결제는 꺼진 빌드");
@@ -19,12 +22,12 @@ import './fonts.js';
   if (ios) window.NativePlugins.GameCenter = registerPlugin('GameCenter');   // Game Center: iOS 전용(직접 만든 연결 코드)
 
   const rcKey = ios ? C.REVENUECAT_IOS : C.REVENUECAT_ANDROID;
-  if (rcKey) { try { await Purchases.configure({ apiKey: rcKey }); } catch (e) { console.warn('RevenueCat', e); } }
+  if (rcKey) { try { await lim(Purchases.configure({ apiKey: rcKey }), 3000, '결제 준비'); } catch (e) { console.warn('RevenueCat', e); } }
   else window.NativePlugins.Purchases = null;   // 키가 없으면 결제 버튼은 아무 일도 안 함
 
   // 스토어 국가로 언어·음식 자동 선택 (처음 한 번만, 사용자가 직접 고른 적이 없을 때)
   try {
-    const sf = Purchases.getStorefront ? await Purchases.getStorefront() : null;
+    const sf = Purchases.getStorefront ? await lim(Purchases.getStorefront(), 3000, '스토어 나라') : null;
     const cc = sf && (sf.countryCode || (sf.storefront && sf.storefront.countryCode));
     if (cc) {
       const iso = cc.length === 3 ? ({ KOR: 'KR', USA: 'US', JPN: 'JP', TWN: 'TW', HKG: 'HK', MAC: 'MO', CAN: 'CA', THA: 'TH', LAO: 'LA', KHM: 'KH', MMR: 'MM', VNM: 'VN', IDN: 'ID', MYS: 'MY', SGP: 'SG', BRN: 'BN', MEX: 'MX', GTM: 'GT', HND: 'HN', SLV: 'SV', NIC: 'NI', CRI: 'CR', PAN: 'PA', COL: 'CO', VEN: 'VE', ECU: 'EC', PER: 'PE', BOL: 'BO', PRY: 'PY', CHL: 'CL', ARG: 'AR', URY: 'UY', DOM: 'DO', BRA: 'BR', AGO: 'AO', MOZ: 'MZ', IND: 'IN', NPL: 'NP', LKA: 'LK', PAK: 'PK', GBR: 'GB', IRL: 'IE', AUS: 'AU', NZL: 'NZ', ZAF: 'ZA' }[cc] || '') : cc;
@@ -40,10 +43,10 @@ import './fonts.js';
   } catch (e) {}
 
   try {
-    if (ios) { const st = await AdMob.trackingAuthorizationStatus(); if (st.status === 'notDetermined') await AdMob.requestTrackingAuthorization(); }
-    await AdMob.initialize({ initializeForTesting: !!C.ADS_TEST });
+    if (ios) { const st = await lim(AdMob.trackingAuthorizationStatus(), 3000, '추적 상태'); if (st.status === 'notDetermined') await lim(AdMob.requestTrackingAuthorization(), 30000, '추적 동의'); }
+    await lim(AdMob.initialize({ initializeForTesting: !!C.ADS_TEST }), 5000, '광고 준비');
     // 유럽 등 동의가 필요한 지역이면 동의 창
-    const ci = await AdMob.requestConsentInfo();
+    const ci = await lim(AdMob.requestConsentInfo(), 5000, '광고 동의');
     if (ci.isConsentFormAvailable && ci.status === 'REQUIRED') await AdMob.showConsentForm();
   } catch (e) { console.warn('AdMob', e); }
 
