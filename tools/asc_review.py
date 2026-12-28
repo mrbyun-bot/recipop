@@ -21,9 +21,9 @@ FAIL = []
 VERSION = os.environ.get('VERSION') or '1.0'   # 새 업데이트는 1.0.1 처럼 지정
 UPDATE = VERSION != '1.0'
 WHATS = {   # 업데이트 때만 쓰는 '이번 버전의 새로운 기능'
-    'ko': '• 앱을 켤 때 빈 화면이 나올 수 있던 문제를 고쳤어요',
-    'en-US': '• Fixed an issue that could leave a blank screen at launch',
-    'ja': '• 起動時に画面が空白になることがある問題を修正しました',
+    'ko': '• 8개 나라의 음식을 새로 넣었어요: 대만, 태국, 베트남, 인도네시아, 멕시코, 브라질, 인도, 영국·호주\n• 언어 7개를 추가했어요\n• 처음 켤 때 안내 화면이 게임을 가리던 문제를 고쳤어요\n• 음식을 바꿔도 튜토리얼을 다시 하지 않아도 돼요',
+    'en-US': '• 8 new cuisines: Taiwanese, Thai, Vietnamese, Indonesian, Mexican, Brazilian, Indian and British & Aussie\n• 7 more languages\n• Fixed a loading notice that could cover the game on first launch\n• Switching cuisines no longer restarts the tutorial',
+    'ja': '• 8つの国の料理を追加：台湾、タイ、ベトナム、インドネシア、メキシコ、ブラジル、インド、イギリス・オーストラリア\n• 7つの言語を追加\n• 初回起動時に案内画面がゲームを隠すことがある問題を修正\n• 料理を切り替えてもチュートリアルをやり直す必要がなくなりました',
 }
 
 

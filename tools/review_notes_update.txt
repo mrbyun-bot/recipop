@@ -1,5 +1,9 @@
-This is a bug-fix update. No login or account is needed.
+This update adds content and fixes bugs. No login or account is needed.
 
-What changed: a damaged value in the local save data could leave a blank screen at launch. Such values are now reset to defaults, and if the app still cannot open, a screen with the error and a "Try again" button is shown instead of a blank screen.
+What changed:
+1. New content: 8 more cuisines and 7 more interface languages. The app picks a cuisine and language automatically from the device settings, and both can be changed any time from the gear icon on the home screen.
+2. Bug fix: on a slow first launch, a "taking a while to open" notice could stay on top of the game. It now closes by itself once the game is ready.
+3. Bug fix: switching cuisines no longer restarts the tutorial, and purchased ad removal and recipes now apply to every cuisine.
+4. The shop now shows prices as returned by StoreKit.
 
-There are no changes to in-app purchases, ads, data collection, or permissions. Ads are shown by Google AdMob and purchases use StoreKit through RevenueCat, as before.
+There are no new in-app purchases, and no changes to ads, data collection, or permissions. Ads are shown by Google AdMob and purchases use StoreKit through RevenueCat, as before.
