@@ -27,10 +27,12 @@ import './fonts.js';
     const sf = Purchases.getStorefront ? await Purchases.getStorefront() : null;
     const cc = sf && (sf.countryCode || (sf.storefront && sf.storefront.countryCode));
     if (cc) {
-      const iso = cc.length === 3 ? ({ KOR: 'KR', USA: 'US', JPN: 'JP', TWN: 'TW', HKG: 'HK', MAC: 'MO' }[cc] || '') : cc;
+      const iso = cc.length === 3 ? ({ KOR: 'KR', USA: 'US', JPN: 'JP', TWN: 'TW', HKG: 'HK', MAC: 'MO', CAN: 'CA', THA: 'TH', LAO: 'LA', KHM: 'KH', MMR: 'MM', VNM: 'VN', IDN: 'ID', MYS: 'MY', SGP: 'SG', BRN: 'BN', MEX: 'MX', GTM: 'GT', HND: 'HN', SLV: 'SV', NIC: 'NI', CRI: 'CR', PAN: 'PA', COL: 'CO', VEN: 'VE', ECU: 'EC', PER: 'PE', BOL: 'BO', PRY: 'PY', CHL: 'CL', ARG: 'AR', URY: 'UY', DOM: 'DO', BRA: 'BR', AGO: 'AO', MOZ: 'MZ', IND: 'IN', NPL: 'NP', LKA: 'LK', PAK: 'PK', GBR: 'GB', IRL: 'IE', AUS: 'AU', NZL: 'NZ', ZAF: 'ZA' }[cc] || '') : cc;
       window.__STORE_COUNTRY = iso;
       const pref = JSON.parse(localStorage.getItem('fp-locale') || '{}');
-      if (!localStorage.getItem('fp-sc-done') && !pref.lang && !pref.pack && window.LOCALE && window.LOCALE.PACK_OF[iso] && window.LOCALE.PACK !== window.LOCALE.PACK_OF[iso]) {
+      // 이미 여러 날 진행한 사람은 음식을 바꾸지 않음(기록이 사라져 보이지 않게)
+      let far = false; try { far = (JSON.parse(localStorage.getItem('fridge-pop-v4-' + window.LOCALE.PACK)) || {}).day > 1; } catch (e) {}
+      if (!far && !localStorage.getItem('fp-sc-done') && !pref.lang && !pref.pack && window.LOCALE && window.LOCALE.PACK_OF[iso] && window.LOCALE.PACK !== window.LOCALE.PACK_OF[iso]) {
         localStorage.setItem('fp-sc-done', '1'); window.LOCALE.set(null, window.LOCALE.PACK_OF[iso]); return;
       }
       localStorage.setItem('fp-sc-done', '1');
@@ -50,6 +52,7 @@ import './fonts.js';
     App.addListener('backButton', () => window.dispatchEvent(new Event('native-back')));
     window.addEventListener('native-exit', () => { App.minimizeApp ? App.minimizeApp() : App.exitApp(); });
   }
+  if (window.Platform.loadPrices) window.Platform.loadPrices();   // 상점에 그 나라의 진짜 가격 표시
   try { await SplashScreen.hide(); } catch (e) {}
   window.dispatchEvent(new Event('native-ready'));
 })();

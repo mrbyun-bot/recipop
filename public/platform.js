@@ -28,6 +28,17 @@
         return true;
       } catch (e) { return false; }                 // 사용자가 취소해도 false
     },
+    /* 스토어에 등록된 진짜 가격(그 나라 돈)을 읽어 둠 */
+    _prices: null,
+    price(it) { return (this._prices && it && this._prices[it.id]) || ''; },
+    async loadPrices() {                            // → Promise<boolean> (새로 읽었는지)
+      const map = CFG().PRODUCTS || {}; if (this._prices || !isNative() || !P().Purchases) return false;
+      try {
+        const { products } = await P().Purchases.getProducts({ productIdentifiers: Object.values(map), type: 'NON_SUBSCRIPTION' });
+        const o = {}; Object.keys(map).forEach(k => { const x = (products || []).find(q => q.identifier === map[k]); if (x && x.priceString) o[k] = x.priceString; });
+        if (!Object.keys(o).length) return false; this._prices = o; return true;
+      } catch (e) { return false; }
+    },
     async restorePurchases() {                       // → Promise<string[]> (게임 상품 id 목록)
       if (!isNative() || !P().Purchases) return [];
       try {

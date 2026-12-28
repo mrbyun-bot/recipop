@@ -139,6 +139,13 @@ jobs:
           $PB -c "Add :CFBundleLocalizations:0 string ko" $P
           $PB -c "Add :CFBundleLocalizations:1 string en" $P
           $PB -c "Add :CFBundleLocalizations:2 string ja" $P
+          $PB -c "Add :CFBundleLocalizations:3 string zh-Hant" $P
+          $PB -c "Add :CFBundleLocalizations:4 string th" $P
+          $PB -c "Add :CFBundleLocalizations:5 string vi" $P
+          $PB -c "Add :CFBundleLocalizations:6 string id" $P
+          $PB -c "Add :CFBundleLocalizations:7 string es" $P
+          $PB -c "Add :CFBundleLocalizations:8 string pt-BR" $P
+          $PB -c "Add :CFBundleLocalizations:9 string hi" $P
           $PB -c "Add :CFBundleDisplayName string Recipop" $P 2>/dev/null || $PB -c "Set :CFBundleDisplayName Recipop" $P
           $PB -c "Add :SKAdNetworkItems array" $P || true
           $PB -c "Add :SKAdNetworkItems:0 dict" $P

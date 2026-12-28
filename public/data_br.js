@@ -7,7 +7,7 @@ addPack('BR', 'pt', {
     pork: { pt: 'Porco', en: 'Pork', ko: '돼지고기' }, coconut: { pt: 'Leite de coco', en: 'Coconut milk', ko: '코코넛밀크' }, shrimp: { pt: 'Camarão', en: 'Shrimp', ko: '새우' }, corn: { pt: 'Milho', en: 'Corn', ko: '옥수수' }
   }
 }, [
-  ['br_arrozfeijao', 'rice bean', 'plate|#F6F1E6|ricegr beans gonion', 4, 40, 0, '1:60 2:900 3:120 4:600', {
+  ['br_arrozfeijao', 'rice bean', 'plate|#FFFFFF|ricemound beanside', 4, 40, 0, '1:60 2:900 3:120 4:600', {
     pt: 'Arroz e feijão#Arroz=2 xícaras|Feijão cozido=3 xícaras|Alho=4 dentes|Cebola=1/2|Água=4 xícaras#Sal=2 colheres de chá|Louro=1 folha#Refogue metade do alho e junte o arroz lavado.|Adicione água e sal, tampe e cozinhe em fogo baixo.|Em outra panela, refogue a cebola e o resto do alho.|Junte o feijão com caldo e o louro e cozinhe até engrossar.|Sirva o feijão sobre o arroz.#Amasse uma concha de feijão para engrossar o caldo.',
     en: 'Rice and Beans#Uncooked rice=2 cups|Cooked beans=3 cups|Garlic=4 cloves|Onion=1/2|Water=4 cups#Salt=2 tsp|Bay leaf=1#Sauté half the garlic and stir in the rinsed rice.|Add water and salt, cover and cook over low heat.|In another pot, sauté the onion and remaining garlic.|Add the beans with their broth and the bay leaf and simmer until thick.|Serve the beans over the rice.#Mash a ladle of beans to thicken the broth.',
     ko: '아호스 이 페이장(쌀밥과 콩)#쌀=2컵|익힌 콩=3컵|마늘=4쪽|양파=1/2개|물=4컵#소금=2작은술|월계수잎=1장#마늘 절반을 볶다가 씻은 쌀을 넣어요.|물과 소금을 넣고 뚜껑을 덮어 약불로 익혀요.|다른 냄비에 양파와 남은 마늘을 볶아요.|콩과 콩 국물, 월계수잎을 넣고 걸쭉하게 끓여요.|밥 위에 콩을 얹어요.#콩 한 국자를 으깨면 국물이 걸쭉해져요.' }],

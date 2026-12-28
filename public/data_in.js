@@ -7,7 +7,7 @@ addPack('IN', 'hi', {
     chickpea: { hi: 'छोले', en: 'Chickpeas', ko: '병아리콩' }, egg: { hi: 'अंडा', en: 'Egg', ko: '계란' }, chicken: { hi: 'चिकन', en: 'Chicken', ko: '닭고기' }, coconut: { hi: 'नारियल', en: 'Coconut', ko: '코코넛' }
   }
 }, [
-  ['in_dalchawal', 'rice lentil', 'plate|#F6F1E6|ricegr currysauce gonion', 3, 35, 0, '2:1200 3:900 4:60', {
+  ['in_dalchawal', 'rice lentil', 'plate|#FFFFFF|ricemound dalside', 3, 35, 0, '2:1200 3:900 4:60', {
     hi: 'दाल चावल#अरहर दाल=1 कप|चावल=1.5 कप|पानी=6 कप#हल्दी=1/2 छोटा चम्मच|नमक=1 छोटा चम्मच|जीरा=1 छोटा चम्मच|घी=2 बड़े चम्मच#दाल और चावल को अलग-अलग धो लें।|दाल को पानी, हल्दी और नमक के साथ नरम होने तक पकाएं।|दूसरे बर्तन में चावल पका लें।|घी गरम करें और जीरा चटकने दें।|तड़का दाल पर डालें और चावल के साथ परोसें।#तड़का परोसने से ठीक पहले डालें, खुशबू बनी रहेगी।',
     en: 'Dal and Rice#Split pigeon peas=1 cup|Uncooked rice=1.5 cups|Water=6 cups#Turmeric=1/2 tsp|Salt=1 tsp|Cumin seeds=1 tsp|Ghee=2 tbsp#Rinse the lentils and rice separately.|Boil the lentils with water, turmeric and salt until soft.|Cook the rice in another pot.|Heat the ghee and let the cumin crackle.|Pour over the dal and serve with rice.#Add the hot spiced ghee right before serving.',
     ko: '달 차왈(렌틸콩 덮밥)#렌틸콩=1컵|쌀=1.5컵|물=6컵#강황=1/2작은술|소금=1작은술|쿠민씨=1작은술|기 버터=2큰술#렌틸콩과 쌀을 따로 씻어요.|렌틸콩을 물, 강황, 소금과 함께 부드럽게 끓여요.|다른 냄비에 밥을 지어요.|기 버터를 달궈 쿠민씨를 톡톡 튀게 볶아요.|렌틸콩에 끼얹고 밥과 함께 담아요.#향신료 기름은 먹기 직전에 부어요.' }],

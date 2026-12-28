@@ -537,7 +537,7 @@ function shards(el, color, n) {
 }
 function praise(text, color, delay) {
   setTimeout(() => {
-    const fr = $('fridge').getBoundingClientRect(), d = document.createElement('div'); d.className = 'praise'; d.textContent = text; d.style.setProperty('--c', color); d.style.fontSize = Math.min(46, Math.floor(Math.min(innerWidth, 480) * .86 / Math.max(4, [...text].length) * (L.LANG === 'en' ? 1.7 : 1))) + 'px';
+    const fr = $('fridge').getBoundingClientRect(), d = document.createElement('div'); d.className = 'praise'; d.textContent = text; d.style.setProperty('--c', color); d.style.fontSize = Math.min(46, Math.floor(Math.min(innerWidth, 480) * .86 / Math.max(4, [...text].length) * (['ko', 'ja', 'zh'].includes(L.LANG) ? 1 : 1.7))) + 'px';
     d.style.top = (fr.top + fr.height * .38) + 'px'; document.body.appendChild(d);
     d.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(-8deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.25) rotate(3deg)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0)', opacity: 1, offset: .45 }, { transform: 'translate(-50%,-90%) scale(1)', opacity: 0 }], { duration: 1100, easing: 'cubic-bezier(.3,1.2,.5,1)' }).onfinish = () => d.remove();
   }, (delay || 0) * 1000);
@@ -700,13 +700,14 @@ function renderBook() {
     return '<button class="card' + (made ? '' : ' lock') + '" type="button" data-id="' + r.id + '">' + window.dishSVG(r.art, i + 1, 'art') + '<span class="nm">' + (made || S.allBook ? r.n : '???') + '</span><span class="cnt">' + (made ? T('madeN', { n: made }) : STAGES[stageOf(r)].n) + '</span>' + (S.cooked[r.id] ? '<span class="ck">' + T('cookedBadge') + '</span>' : '') + '</button>'; }).join('');
   $('bookGrid').querySelectorAll('.card').forEach(c => c.onclick = () => openRecipe(c.dataset.id));
 }
-const fmt = s => { const m = Math.floor(s / 60), r = s % 60; return L.LANG === 'en' ? (m ? m + ' min' : '') + (r ? ' ' + r + ' s' : '') : L.LANG === 'zh' ? (m ? m + '分鐘' : '') + (r ? r + '秒' : '') : L.LANG === 'ja' ? (m ? m + '分' : '') + (r ? r + '秒' : '') : (m ? m + '분' : '') + (r ? ' ' + r + '초' : ''); };
+const FMTU = { th: [' นาที', ' วินาที'], vi: [' phút', ' giây'], id: [' menit', ' detik'], es: [' min', ' s'], pt: [' min', ' s'], hi: [' मिनट', ' सेकंड'] };
+const fmt = s => { const m = Math.floor(s / 60), r = s % 60, U = FMTU[L.LANG]; if (U) return [m ? m + U[0] : '', r ? r + U[1] : ''].filter(Boolean).join(' '); return L.LANG === 'en' ? (m ? m + ' min' : '') + (r ? ' ' + r + ' s' : '') : L.LANG === 'zh' ? (m ? m + '分鐘' : '') + (r ? r + '秒' : '') : L.LANG === 'ja' ? (m ? m + '分' : '') + (r ? r + '秒' : '') : (m ? m + '분' : '') + (r ? ' ' + r + '초' : ''); };
 function openRecipe(id) {
   const r = R(id), x = r.real, can = S.made[id] || S.allBook || S.preview[id] || id === todayDish().id;
   let h = '<div class="shead"><h2>' + (can ? r.n : '???') + '</h2>' + X('recM') + '</div><div class="hero">' + window.dishSVG(r.art, 5) + '</div>';
   h += '<div class="meta"><span>' + x.serv + '</span><span>' + x.time + '</span><span>' + T('lv', { n: x.lv }) + '</span>' + (S.cooked[id] ? '<span style="background:#2DBE5E;color:#fff">' + T('cookedMeta') + '</span>' : '') + '</div>';
   h += '<div class="sec"><h3>' + T('gameIng') + '</h3><div class="gneed">' + r.need.map(k => '<span><i style="--t1:' + img(k) + '">' + icon(k) + '</i><b>' + ING[k].n + '</b></span>').join('') + '</div></div>';
-  if (!can) h += '<div class="locked"><b>' + T('locked') + '</b><span>' + T('lockedS') + '</span><button class="cta gold" type="button" id="pvAd" style="width:100%">' + T('adPeek') + '</button><button class="cta alt" type="button" id="pvBuy" style="width:100%">' + T('bookAll', { p: window.PRICE(9900) }) + '</button></div>';
+  if (!can) h += '<div class="locked"><b>' + T('locked') + '</b><span>' + T('lockedS') + '</span><button class="cta gold" type="button" id="pvAd" style="width:100%">' + T('adPeek') + '</button><button class="cta alt" type="button" id="pvBuy" style="width:100%">' + T('bookAll', { p: priceOf({ id: 'chef', price: 9900 }) }) + '</button></div>';
   else {
     const list = a => a.map(q => '<label><input type="checkbox"><span>' + q[0] + '</span><span class="amt">' + q[1] + '</span></label>').join('');
     h += '<div class="sec"><h3>' + T('ing') + '</h3><div class="ilist">' + list(x.ing) + '</div></div>';
@@ -903,7 +904,8 @@ function startBookTut() {
 
 /* 상점 + 가짜 결제창 + 가짜 광고 */
 const BICON = { clean: '<svg viewBox="0 0 48 48"><rect x="10" y="4" width="28" height="40" rx="6" fill="#BFE6FF" stroke="#fff" stroke-width="2.5"/><path d="M10 18h28" stroke="#fff" stroke-width="2.5"/><path d="M20 28l3 3 6-7" stroke="#2DBE5E" stroke-width="3.4" fill="none" stroke-linecap="round"/></svg>', regular: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#FFB548"/><circle cx="18" cy="21" r="2.6" fill="#5A3500"/><circle cx="30" cy="21" r="2.6" fill="#5A3500"/><path d="M16 29q8 7 16 0" stroke="#5A3500" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' };
-function openShop() { renderShop(); open('shopM'); }
+const priceOf = it => PF.price(it) || (PF.name === 'native' ? T('buy') : window.PRICE(it.price));
+function openShop() { renderShop(); open('shopM'); PF.loadPrices().then(ok => { if (ok) renderShop(); }); }
 function renderShop() {
   if (S.adCoin.d !== today()) S.adCoin = { d: today(), n: 0 };
   const owned = it => (it.id === 'noads' && S.noAds) || (it.id === 'start' && S.starter) || (it.id === 'chef' && S.noAds && S.allBook) || (it.id === 'pass' && S.pass && S.pass.left > 0);
@@ -914,7 +916,7 @@ function renderShop() {
   h += SHOP.map(it => { const o = owned(it); const head = it.sec !== lastSec ? '<div class="shsec">' + T('sec_' + it.sec) + '</div>' : ''; lastSec = it.sec;
     const ic = it.grant.pass || it.grant.starter ? icon('coin') : it.grant.coins && !it.grant.noAds ? icon('coin') : it.grant.noAds ? IC.noAds : it.grant.allBook ? IC.allBook : (it.grant.clean && it.grant.regular ? '<span style="display:flex;width:34px;height:34px"><span style="width:20px;height:34px">' + BICON.clean + '</span><span style="width:20px;height:34px;margin-left:-6px">' + BICON.regular + '</span></span>' : '<span style="display:block;width:34px;height:34px">' + (it.grant.clean ? BICON.clean : BICON.regular) + '</span>');
     return head + '<div class="prod">' + (it.tag ? '<span class="ribbon">' + it.tag + '</span>' : '') + '<span class="ic" style="background:' + (it.price ? '#E6EEFF' : '#F3EEE2') + '">' + ic + '</span><span class="tx"><b>' + it.n + '</b>' + (it.d ? '<span>' + it.d + '</span>' : '') + '</span>' +
-      '<button class="buy' + (o ? ' done' : it.coin ? ' c' : '') + '" type="button" data-id="' + it.id + '"' + (o ? ' disabled' : '') + '>' + (o ? (it.id === 'pass' ? T('passLeft', { n: S.pass.left }) : T('owned')) : it.price ? window.PRICE(it.price) : T('coinN', { n: it.coin })) + '</button></div>'; }).join('');
+      '<button class="buy' + (o ? ' done' : it.coin ? ' c' : '') + '" type="button" data-id="' + it.id + '"' + (o ? ' disabled' : '') + '>' + (o ? (it.id === 'pass' ? T('passLeft', { n: S.pass.left }) : T('owned')) : it.price ? priceOf(it) : T('coinN', { n: it.coin })) + '</button></div>'; }).join('');
   h += '<button class="cta alt" type="button" id="restore">' + T('restore') + '</button>';
   $('shopList').innerHTML = h;
   $('shopList').querySelectorAll('.buy[data-id]').forEach(b => b.onclick = () => buy(SHOP.find(s => s.id === b.dataset.id), renderShop));
@@ -965,7 +967,7 @@ function stageUpModal(si, cb) {
 
 /* 설정: 소리, 언어, 음식(나라), 게임 방법, 초기화 */
 function openMenu() {
-  const seg = (opts, cur, attr) => '<div class="seg">' + opts.map(([v, t]) => '<button type="button" data-' + attr + '="' + v + '" class="' + (v === cur ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
+  const seg = (opts, cur, attr) => '<div class="seg' + (opts.length > 4 ? ' many' : '') + '">' + opts.map(([v, t]) => '<button type="button" data-' + attr + '="' + v + '" class="' + (v === cur ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
   $('menuBody').innerHTML = '<div class="shead"><h2>' + T('settings') + '</h2>' + X('menuM') + '</div>' +
     '<button class="cta alt" type="button" id="mSnd">' + T('sound') + ' · ' + (S.sound ? T('on') : T('off')) + '</button>' +
     '<button class="cta alt" type="button" id="mMus">' + T('music') + ' · ' + (S.music !== false ? T('on') : T('off')) + '</button>' +

@@ -111,21 +111,21 @@
     }
   };
   Object.assign(STR, window.STR_EXT || {});
-  const PAL = { cabbage: '#B9DF7E', shrimp: '#FF9A7A', basil: '#3F9A54', egg: '#F6C34E', kim: '#EE6A5A', rice: '#5C8FEB', gonion: '#58C46E', tofu: '#E9D5AC', ham: '#EE7A9C', onion: '#A983E8', pork: '#E08870', potato: '#D9A95A', noodle: '#F2D46E', tuna: '#4FC6E6', cheese: '#FFB938', carrot: '#FF9244', mushroom: '#B08A68', tteok: '#EDEAF4', fishcake: '#E5B47A',
+  const PAL = { chili: '#EE5A48', lime: '#8CD04E', coconut: '#B98A62', peanut: '#E3B870', tortilla: '#F0D48C', bean: '#A85644', avocado: '#A4C85A', corn: '#FFD54A', lentil: '#FFBE4A', paneer: '#E9DDB4', spinach: '#4FA862', chickpea: '#E9C684', sausage: '#D07850', fish: '#74BCE8', cabbage: '#B9DF7E', shrimp: '#FF9A7A', basil: '#3F9A54', egg: '#F6C34E', kim: '#EE6A5A', rice: '#5C8FEB', gonion: '#58C46E', tofu: '#E9D5AC', ham: '#EE7A9C', onion: '#A983E8', pork: '#E08870', potato: '#D9A95A', noodle: '#F2D46E', tuna: '#4FC6E6', cheese: '#FFB938', carrot: '#FF9244', mushroom: '#B08A68', tteok: '#EDEAF4', fishcake: '#E5B47A',
     bread: '#E6B06A', bacon: '#E9787A', tomato: '#F05A48', lettuce: '#86D45E', beef: '#B8644A', pasta: '#F4D778', nori: '#4C7A62', miso: '#CC9450', chicken: '#F2AA66' };
 
   let pref = {}; try { pref = JSON.parse(localStorage.getItem('fp-locale') || '{}'); } catch (e) {}
   const langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).map(s => String(s));
   let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
   const first = langs[0].toLowerCase();
-  let autoLang = first.startsWith('ko') ? 'ko' : first.startsWith('ja') ? 'ja' : first.startsWith('zh') && STR.zh ? 'zh' : 'en';
+  let autoLang = first.startsWith('ko') ? 'ko' : first.startsWith('ja') ? 'ja' : first.startsWith('zh') ? 'zh' : first.startsWith('in') ? 'id' : STR[first.slice(0, 2)] ? first.slice(0, 2) : 'en';
   // 접속 국가 판단 순서: ① 스토어 국가(앱) ② 시간대 ③ 언어 설정의 지역
-  const TZ = { 'Asia/Taipei': 'TW', 'Asia/Hong_Kong': 'HK', 'Asia/Macau': 'MO', 'Asia/Seoul': 'KR', 'Asia/Pyongyang': 'KR', 'Asia/Tokyo': 'JP', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US' };
+  const TZ = { 'Asia/Bangkok': 'TH', 'Asia/Vientiane': 'LA', 'Asia/Phnom_Penh': 'KH', 'Asia/Yangon': 'MM', 'Asia/Ho_Chi_Minh': 'VN', 'Asia/Saigon': 'VN', 'Asia/Jakarta': 'ID', 'Asia/Makassar': 'ID', 'Asia/Jayapura': 'ID', 'Asia/Pontianak': 'ID', 'Asia/Kuala_Lumpur': 'MY', 'Asia/Kuching': 'MY', 'Asia/Singapore': 'SG', 'Asia/Brunei': 'BN', 'America/Mexico_City': 'MX', 'America/Monterrey': 'MX', 'America/Tijuana': 'MX', 'America/Cancun': 'MX', 'America/Merida': 'MX', 'America/Chihuahua': 'MX', 'America/Hermosillo': 'MX', 'America/Mazatlan': 'MX', 'America/Bogota': 'CO', 'America/Lima': 'PE', 'America/Santiago': 'CL', 'America/Argentina/Buenos_Aires': 'AR', 'America/Buenos_Aires': 'AR', 'America/Argentina/Cordoba': 'AR', 'America/Caracas': 'VE', 'America/Guayaquil': 'EC', 'America/La_Paz': 'BO', 'America/Asuncion': 'PY', 'America/Montevideo': 'UY', 'America/Guatemala': 'GT', 'America/Tegucigalpa': 'HN', 'America/El_Salvador': 'SV', 'America/Managua': 'NI', 'America/Costa_Rica': 'CR', 'America/Panama': 'PA', 'America/Santo_Domingo': 'DO', 'America/Puerto_Rico': 'PR', 'America/Sao_Paulo': 'BR', 'America/Bahia': 'BR', 'America/Fortaleza': 'BR', 'America/Recife': 'BR', 'America/Manaus': 'BR', 'America/Belem': 'BR', 'America/Cuiaba': 'BR', 'America/Campo_Grande': 'BR', 'Asia/Kolkata': 'IN', 'Asia/Calcutta': 'IN', 'Asia/Kathmandu': 'NP', 'Asia/Colombo': 'LK', 'Asia/Dhaka': 'BD', 'Asia/Karachi': 'PK', 'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Australia/Sydney': 'AU', 'Australia/Melbourne': 'AU', 'Australia/Brisbane': 'AU', 'Australia/Perth': 'AU', 'Australia/Adelaide': 'AU', 'Australia/Hobart': 'AU', 'Australia/Darwin': 'AU', 'Pacific/Auckland': 'NZ', 'Africa/Johannesburg': 'ZA', 'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'America/Edmonton': 'CA', 'America/Winnipeg': 'CA', 'America/Halifax': 'CA', 'Asia/Taipei': 'TW', 'Asia/Hong_Kong': 'HK', 'Asia/Macau': 'MO', 'Asia/Seoul': 'KR', 'Asia/Pyongyang': 'KR', 'Asia/Tokyo': 'JP', 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US' };
   let region = (window.__STORE_COUNTRY || '').toUpperCase() || TZ[tz] || '';
   if (!region) for (const l of langs) { const m = l.match(/[-_]([A-Za-z]{2})$/); if (m) { region = m[1].toUpperCase(); break; } }
   if (autoLang === 'en' && !first.startsWith('en')) autoLang = region === 'KR' ? 'ko' : region === 'JP' ? 'ja' : 'en';
-  const PACK_OF = { KR: 'KR', US: 'US', JP: 'JP', TW: 'TW', HK: 'TW', MO: 'TW' }; // 나라 → 음식 팩
-  const BY_LANG = { ko: 'KR', ja: 'JP', zh: 'TW' };
+  const PACK_OF = { TH: 'TH', LA: 'TH', KH: 'TH', MM: 'TH', VN: 'VN', ID: 'ID', MY: 'ID', SG: 'ID', BN: 'ID', TL: 'ID', MX: 'MX', GT: 'MX', HN: 'MX', SV: 'MX', NI: 'MX', CR: 'MX', PA: 'MX', CO: 'MX', VE: 'MX', EC: 'MX', PE: 'MX', BO: 'MX', PY: 'MX', CL: 'MX', AR: 'MX', UY: 'MX', DO: 'MX', CU: 'MX', PR: 'MX', BZ: 'MX', BR: 'BR', AO: 'BR', MZ: 'BR', CV: 'BR', IN: 'IN', NP: 'IN', LK: 'IN', BD: 'IN', PK: 'IN', BT: 'IN', MV: 'IN', GB: 'GB', IE: 'GB', AU: 'GB', NZ: 'GB', ZA: 'GB', MT: 'GB', TW: 'TW', HK: 'TW', MO: 'TW', KR: 'KR', JP: 'JP', US: 'US', CA: 'US' }; // 나라 → 음식 팩
+  const BY_LANG = { ko: 'KR', ja: 'JP', zh: 'TW', th: 'TH', vi: 'VN', id: 'ID', es: 'MX', pt: 'BR', hi: 'IN' };
   const has = p => { try { return !!localStorage.getItem('fridge-pop-v4-' + p); } catch (e) { return false; } };
   let autoPack = PACK_OF[region] || BY_LANG[autoLang] || 'US';
   // 예전 버전에서 미국식으로 하던 사람은 기록이 사라져 보이지 않게 그대로 둠 (설정에서 바꿀 수 있음)
@@ -133,15 +133,17 @@
   const LANG = pref.lang || autoLang, PACK = pref.pack || autoPack;
   const D = STR[LANG];
   window.T = (k, v) => { let s = D[k] != null ? D[k] : STR.en[k]; if (typeof s === 'string' && v) Object.keys(v).forEach(x => { s = s.split('{' + x + '}').join(v[x]); }); return s; };
-  window.LOCALE = { LANG, PACK, region, tz, autoLang, autoPack, PACK_OF, LANGS: { ko: '한국어', en: 'English', ja: '日本語', zh: '繁體中文' }, PACKS_N: { KR: { ko: '한식', en: 'Korean', ja: '韓国料理', zh: '韓式' }, US: { ko: '양식', en: 'American', ja: 'アメリカ料理', zh: '美式' }, JP: { ko: '일식', en: 'Japanese', ja: '和食', zh: '日式' }, TW: { ko: '대만식', en: 'Taiwanese', ja: '台湾料理', zh: '台式' } },
+  window.LOCALE = { LANG, PACK, region, tz, autoLang, autoPack, PACK_OF, LANGS: { ko: '한국어', en: 'English', ja: '日本語', zh: '繁體中文', th: 'ไทย', vi: 'Tiếng Việt', id: 'Indonesia', es: 'Español', pt: 'Português', hi: 'हिन्दी' }, PACKS_N: { KR: { ko: '한식', en: 'Korean', ja: '韓国料理', zh: '韓式' }, US: { ko: '양식', en: 'American', ja: 'アメリカ料理', zh: '美式' }, JP: { ko: '일식', en: 'Japanese', ja: '和食', zh: '日式' }, TW: { ko: '대만식', en: 'Taiwanese', ja: '台湾料理', zh: '台式' }, TH: { ko: '태국식', en: 'Thai', ja: 'タイ料理', zh: '泰式' }, VN: { ko: '베트남식', en: 'Vietnamese', ja: 'ベトナム料理', zh: '越式' }, ID: { ko: '인도네시아식', en: 'Indonesian', ja: 'インドネシア料理', zh: '印尼' }, MX: { ko: '멕시코식', en: 'Mexican', ja: 'メキシコ料理', zh: '墨西哥' }, BR: { ko: '브라질식', en: 'Brazilian', ja: 'ブラジル料理', zh: '巴西' }, IN: { ko: '인도식', en: 'Indian', ja: 'インド料理', zh: '印度' }, GB: { ko: '영국·호주식', en: 'British & Aussie', ja: 'イギリス料理', zh: '英澳' } },
     set(lang, pack) { const p = Object.assign({}, pref); if (lang) p.lang = lang; if (pack) p.pack = pack; try { localStorage.setItem('fp-locale', JSON.stringify(p)); } catch (e) {} location.reload(); } };
+  Object.keys(window.PACK_NAMES || {}).forEach(l => Object.keys(window.PACK_NAMES[l]).forEach(k => { window.LOCALE.PACKS_N[k][l] = window.PACK_NAMES[l][k]; }));
   document.documentElement.lang = LANG; document.title = D.title;
+  if (['th', 'vi', 'hi'].includes(LANG)) document.documentElement.classList.add('ja', 'sysf'); if (['id', 'es', 'pt'].includes(LANG)) document.documentElement.classList.add('ja', 'latf');
   if (LANG === 'ja') document.documentElement.classList.add('ja');
   if (LANG === 'zh') { document.documentElement.lang = 'zh-Hant'; document.documentElement.classList.add('ja', 'zh'); }
   const P = window.PACKS[PACK];
   Object.keys(P.ING).forEach(k => { P.ING[k].bg = PAL[k] || '#CCCCCC'; });
   // 팩의 원래 언어가 아니면 번역본으로 이름·레시피를 바꿔 끼움 (모든 언어 × 모든 음식)
-  const NATIVE = { KR: 'ko', US: 'en', JP: 'ja', TW: 'zh' }, TRP = (window.TR && window.TR[PACK]) || {}, TRL = LANG !== NATIVE[PACK] && (TRP[LANG] || TRP.en);
+  const NATIVE = { KR: 'ko', US: 'en', JP: 'ja', TW: 'zh', TH: 'th', VN: 'vi', ID: 'id', MX: 'es', BR: 'pt', IN: 'hi', GB: 'en' }, TRP = (window.TR && window.TR[PACK]) || {}, TRL = LANG !== NATIVE[PACK] && (TRP[LANG] || TRP.en);
   let ING_ = P.ING, REC_ = P.RECIPES, STG_ = P.STAGES, WHO_ = P.WHO;
   if (TRL) {
     ING_ = {}; Object.keys(P.ING).forEach(k => { ING_[k] = Object.assign({}, P.ING[k], { n: TRL.ING[k] || P.ING[k].n }); });
@@ -166,5 +168,5 @@
     sh('b-reg', 'shop_reg', { sec: 'item', coin: 200, grant: { regular: 3 } }),
     sh('b-set', 'shop_set', { sec: 'item', coin: 550, grant: { clean: 5, regular: 5 } })
   ];
-  window.PRICE = D.price;
+  window.PRICE = D.price || STR.en.price;
 })();
