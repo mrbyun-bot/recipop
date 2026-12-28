@@ -133,6 +133,17 @@ function freshSave() { return { day: 1, stars: {}, coins: 200, made: {}, cooked:
 function save() { try { S.run = RUN; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
 /* 저장 값이 깨져 있으면(null·숫자 아님) 그 항목만 기본값으로 되돌림 — 홈 화면이 그려지다 멈추지 않게 */
 function fixSave() { const f = freshSave(); Object.keys(f).forEach(k => { const v = f[k]; if (typeof v === 'number' ? !Number.isFinite(S[k]) : v && typeof v === 'object' && (!S[k] || typeof S[k] !== 'object')) { try { LOG.err('save', k); } catch (e) {} S[k] = v; } }); }
+/* 음식(나라)마다 기록이 따로라서, 튜토리얼 완료·구매한 것·소리 설정은 다른 음식 기록에서 이어받음 */
+function shareSave() {
+  Object.keys(L.PACKS_N).forEach(p => {
+    if (p === L.PACK) return; let o; try { o = JSON.parse(localStorage.getItem('fridge-pop-v4-' + p)); } catch (e) {} if (!o || typeof o !== 'object') return;
+    ['noAds', 'allBook', 'starter'].forEach(k => { if (o[k] === true) S[k] = true; });
+    if (o.tutDone && o.tutV === 1 && !S.tutDone && !S.tutBook && !(S.run && S.run.tutorial)) {
+      S.tutDone = 1; S.tutV = 1; if (o.hideIntro) S.hideIntro = o.hideIntro;
+      ['sound', 'music', 'vibe'].forEach(k => { if (o[k] === false) S[k] = false; });
+    }
+  });
+}
 function load() { try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.day) { S = Object.assign(freshSave(), d); fixSave(); RUN = S.run; if (S.tutV !== 1) S.tutDone = 0; return; } } catch (e) {} S = freshSave(); RUN = null; }
 
 /* ---------------- 레벨 ---------------- */
@@ -1047,7 +1058,7 @@ window.addEventListener('native-back', () => {
 /* 시작 */
 window.__dbg = f => f({ get S() { return S; }, get RUN() { return RUN; }, ING, startCook, renderHome, renderPlay, place, hideHand, endLevel, levelScreen });
 const step = (nm, f) => { try { f(); } catch (e) { try { LOG.err('boot:' + nm, e); } catch (_) {} window.__bootErr = window.__bootErr || (nm + ': ' + (e && e.message)); } };
-step('load', load); step('lock', () => tutLock(!S.tutDone)); step('vibe', () => { PF.vibeOff = S.vibe === false; }); step('texts', staticTexts); step('falling', fallingBlocks); step('home', renderHome);
+step('load', load); step('share', shareSave); step('lock', () => tutLock(!S.tutDone)); step('vibe', () => { PF.vibeOff = S.vibe === false; }); step('texts', staticTexts); step('falling', fallingBlocks); step('home', renderHome);
 try { loader(); } catch (e) { LOG.err('loader', e); const x = $('loader'); if (x) x.remove(); }
 window.__booted = true;
 PF.ready(() => { if (!S.noAds) PF.showBanner(); });
