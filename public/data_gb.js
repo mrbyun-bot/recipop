@@ -1,0 +1,51 @@
+/* 영국·호주 음식 팩 (영어·한국어) */
+addPack('GB', 'en', {
+  s1: 'bread egg cheese tomato potato sausage', s2: 'bean bacon beef onion fish avocado',
+  ing: {
+    bread: { en: 'Bread', ko: '식빵' }, egg: { en: 'Egg', ko: '계란' }, cheese: { en: 'Cheddar', ko: '치즈' }, tomato: { en: 'Tomato', ko: '토마토' }, potato: { en: 'Potato', ko: '감자' }, sausage: { en: 'Sausage', ko: '소시지' },
+    bean: { en: 'Baked beans', ko: '베이크드빈' }, bacon: { en: 'Bacon', ko: '베이컨' }, beef: { en: 'Beef mince', ko: '소고기' }, onion: { en: 'Onion', ko: '양파' }, fish: { en: 'White fish', ko: '흰살생선' }, avocado: { en: 'Avocado', ko: '아보카도' }
+  }
+}, [
+  ['gb_soldiers', 'bread egg', 'plate|#FFFFFF|toast egghalf', 1, 10, 0, '2:360 3:120', {
+    en: 'Dippy Egg and Soldiers#Eggs=2|Bread=2 slices|Butter=1 tbsp#Salt=a pinch#Bring a small pan of water to a boil.|Lower in the eggs and boil for 6 minutes.|Toast the bread, butter it and cut into strips.|Put the eggs in egg cups and slice off the tops.|Season with salt and dip in the toast.#For a firm yolk, boil for 10 minutes instead.',
+    ko: '반숙계란과 토스트 스틱#계란=2개|식빵=2장|버터=1큰술#소금=한 꼬집#작은 냄비에 물을 끓여요.|계란을 살살 넣고 6분 삶아요.|식빵을 구워 버터를 바르고 길게 썰어요.|계란을 컵에 세우고 윗부분을 잘라요.|소금을 뿌리고 토스트를 찍어 먹어요.#완숙이 좋으면 10분 삶아요.' }],
+  ['gb_toastie', 'bread cheese', 'plate|#FFFFFF|sandwich cheesedrip', 1, 10, 0, '3:180 4:180', {
+    en: 'Cheese Toastie#Bread=2 slices|Mature Cheddar=60 g|Butter=1 tbsp#English mustard=1 tsp (optional)#Butter the outside of each slice.|Fill with grated cheese and mustard.|Fry in a pan over medium-low heat until golden.|Flip and cook until the cheese melts.#A splash of Worcestershire sauce makes it extra savoury.',
+    ko: '치즈 토스티#식빵=2장|체더치즈=60g|버터=1큰술#머스터드=1작은술(선택)#식빵 바깥쪽에 버터를 발라요.|간 치즈와 머스터드를 넣어요.|중약불 팬에서 노릇하게 구워요.|뒤집어서 치즈가 녹을 때까지 구워요.#우스터소스를 조금 뿌리면 감칠맛이 나요.' }],
+  ['gb_bangers', 'sausage potato', 'plate|#F6E6B4|mash sausages', 3, 40, 0, '1:900 2:1200 4:300', {
+    en: 'Bangers and Mash#Pork sausages=6|Potatoes=900 g|Butter=50 g|Milk=100 ml|Onion=1#Gravy granules=4 tbsp|Salt=to taste#Boil the potatoes in salted water until tender.|Fry the sausages over medium heat, turning, until cooked through.|Mash the potatoes with butter and milk.|Sauté the onion until soft and stir in the gravy.|Serve the sausages on the mash with onion gravy.#Warm the milk first for a smoother mash.',
+    ko: '뱅어스 앤 매시(소시지와 으깬 감자)#돼지고기 소시지=6개|감자=900g|버터=50g|우유=100ml|양파=1개#그레이비 가루=4큰술|소금=취향껏#감자를 소금물에 부드럽게 삶아요.|소시지를 중불에서 뒤집어 가며 속까지 익게 구워요.|감자를 버터, 우유와 함께 으깨요.|양파를 부드럽게 볶고 그레이비를 섞어요.|으깬 감자에 소시지와 소스를 올려요.#우유를 데워 넣으면 더 부드러워요.' }],
+  ['gb_jacket', 'potato cheese', 'plate|#FFFFFF|jacket cheesedrip', 2, 80, 0, '3:4200', {
+    en: 'Jacket Potato with Cheese#Baking potatoes=2|Cheddar=100 g|Butter=30 g#Oil=1 tbsp|Sea salt=1 tsp#Heat the oven to 200°C.|Prick the potatoes and rub with oil and salt.|Bake in the oven until crisp outside and soft inside.|Cut a cross, add butter and top with grated cheese.#Salted skin turns extra crisp.',
+    ko: '재킷 포테이토(통감자구이)#큰 감자=2개|체더치즈=100g|버터=30g#식용유=1큰술|소금=1작은술#오븐을 200도로 예열해요.|감자를 포크로 찌르고 기름과 소금을 문질러요.|겉은 바삭하고 속은 부드럽게 오븐에서 구워요.|십자로 갈라 버터와 간 치즈를 올려요.#껍질에 소금을 바르면 더 바삭해요.' }],
+  ['gb_toad', 'sausage egg', 'pan|#E0A04A|sausages', 4, 50, 1, '2:900 3:1500', {
+    en: 'Toad in the Hole#Pork sausages=8|Eggs=3|Plain flour=140 g|Milk=200 ml#Oil=2 tbsp|Salt=1/2 tsp#Heat the oven to 220°C and whisk eggs, flour, milk and salt into a batter.|Roast the sausages in the oil in the oven until browned.|Quickly pour the batter around them and bake until puffed and golden.|Serve with gravy.#The oil must be smoking hot, and do not open the oven early.',
+    ko: '토드 인 더 홀(소시지 반죽구이)#돼지고기 소시지=8개|계란=3개|밀가루=140g|우유=200ml#식용유=2큰술|소금=1/2작은술#오븐을 220도로 예열하고 계란, 밀가루, 우유, 소금을 섞어 반죽해요.|소시지를 기름과 함께 오븐에서 노릇하게 구워요.|반죽을 재빨리 붓고 부풀어 노릇해질 때까지 구워요.|그레이비를 곁들여요.#기름이 아주 뜨거워야 하고 중간에 오븐을 열지 마세요.' }],
+  ['gb_omelette', 'egg tomato cheese', 'plate|#FFFFFF|omelet tomatoslice cheesedrip', 1, 10, 0, '2:90 3:60', {
+    en: 'Cheese and Tomato Omelette#Eggs=3|Cheddar=40 g|Tomato=1/2|Butter=1 tbsp#Salt & pepper=a pinch#Beat the eggs with salt and pepper and slice the tomato.|Melt butter in a pan and pour in the eggs, then pull the edges to the middle.|Add tomato and cheese and let it melt.|Fold in half and slide onto a plate.#Turn off the heat while the middle is still a little soft.',
+    ko: '치즈 토마토 오믈렛#계란=3개|체더치즈=40g|토마토=1/2개|버터=1큰술#소금·후추=한 꼬집#계란에 소금, 후추를 넣어 풀고 토마토를 썰어요.|버터를 녹여 계란을 붓고 가장자리를 가운데로 모아요.|토마토와 치즈를 올려 녹여요.|반으로 접어 접시에 담아요.#가운데가 살짝 부드러울 때 불을 꺼요.' }],
+  ['gb_beans', 'bean bread', 'plate|#FFFFFF|toast bakedb', 1, 8, 0, '1:240 2:120', {
+    en: 'Beans on Toast#Baked beans=1 tin (400 g)|Bread=2 slices|Butter=1 tbsp#Black pepper=to taste#Warm the beans in a small pan, stirring.|Toast the bread and butter it.|Spoon the beans over the toast.|Finish with black pepper.#Grate some Cheddar on top while it is hot.',
+    ko: '빈스 온 토스트#베이크드빈=1캔(400g)|식빵=2장|버터=1큰술#후추=취향껏#작은 냄비에 콩을 저으며 데워요.|식빵을 구워 버터를 발라요.|토스트 위에 콩을 얹어요.|후추를 뿌려요.#뜨거울 때 체더치즈를 갈아 올려 보세요.' }],
+  ['gb_fullenglish', 'sausage egg bacon bean', 'plate|#FFFFFF|bakedb sausages fried', 2, 30, 1, '1:900 2:360 3:240 4:120', {
+    en: 'Full English Breakfast#Pork sausages=4|Bacon=4 rashers|Eggs=2|Baked beans=1 tin|Tomatoes=2|Bread=2 slices#Salt & pepper=to taste#Fry the sausages over medium-low heat until cooked through.|Add the bacon and halved tomatoes and fry until golden.|Warm the beans in a small pan.|Fry the eggs and toast the bread.|Serve everything together on a warm plate.#Keep cooked items warm in a low oven.',
+    ko: '풀 잉글리시 브렉퍼스트#돼지고기 소시지=4개|베이컨=4장|계란=2개|베이크드빈=1캔|토마토=2개|식빵=2장#소금·후추=취향껏#소시지를 중약불에서 속까지 익게 구워요.|베이컨과 반으로 자른 토마토를 넣고 노릇하게 구워요.|작은 냄비에 콩을 데워요.|계란프라이를 만들고 식빵을 구워요.|따뜻한 접시에 모두 담아요.#먼저 익은 것은 약한 오븐에 넣어 따뜻하게 두세요.' }],
+  ['gb_fishchips', 'fish potato', 'plate|#FFFFFF|chips fishfry', 2, 45, 1, '1:240 3:360 4:180', {
+    en: 'Fish and Chips#Cod or haddock fillets=2|Potatoes=600 g|Plain flour=150 g|Cold sparkling water=200 ml#Baking powder=1 tsp|Salt=1 tsp|Malt vinegar=to taste#Cut the potatoes into thick chips and parboil, then drain and dry well.|Whisk flour, baking powder, salt and sparkling water into a batter.|Dip the fish in the batter and deep-fry until golden and cooked through.|Deep-fry the chips until crisp.|Sprinkle with salt and vinegar.#Ice-cold batter and hot oil give the best crunch.',
+    ko: '피시 앤 칩스#대구살=2조각|감자=600g|밀가루=150g|차가운 탄산수=200ml#베이킹파우더=1작은술|소금=1작은술|몰트식초=취향껏#감자를 굵게 썰어 살짝 삶고 물기를 잘 빼요.|밀가루, 베이킹파우더, 소금, 탄산수를 섞어 반죽해요.|생선에 반죽을 입혀 노릇하고 속까지 익게 튀겨요.|감자를 바삭하게 튀겨요.|소금과 식초를 뿌려요.#반죽은 차갑게, 기름은 뜨겁게 해야 바삭해요.' }],
+  ['gb_cottage', 'beef potato', 'pan|#F0CF7A|mash carrot', 4, 75, 1, '1:1080 2:480 3:1200 5:1500', {
+    en: 'Cottage Pie#Beef mince=500 g|Potatoes=900 g|Onion=1|Carrots=2|Beef stock=400 ml|Butter=50 g#Tomato purée=2 tbsp|Worcestershire sauce=1 tbsp|Salt=1 tsp#Boil the potatoes until tender and mash with butter.|Sauté onion and carrot, then add the mince until browned.|Add stock, tomato purée and Worcestershire sauce and simmer until thick.|Spoon into a dish and spread the mash on top.|Bake at 200°C in the oven until golden.#Rough up the mash with a fork for crisp ridges.',
+    ko: '코티지 파이#다진 소고기=500g|감자=900g|양파=1개|당근=2개|소고기 육수=400ml|버터=50g#토마토 페이스트=2큰술|우스터소스=1큰술|소금=1작은술#감자를 부드럽게 삶아 버터와 으깨요.|양파와 당근을 볶다가 소고기를 넣고 볶아요.|육수, 토마토 페이스트, 우스터소스를 넣고 걸쭉하게 졸여요.|그릇에 담고 으깬 감자를 덮어요.|200도 오븐에서 노릇하게 구워요.#포크로 결을 내면 윗면이 바삭해요.' }],
+  ['gb_avo', 'avocado bread egg', 'plate|#FFFFFF|toast avoslice egghalf', 1, 12, 0, '1:480 2:120', {
+    en: 'Aussie Smashed Avo Toast#Avocado=1|Sourdough bread=2 slices|Egg=1|Feta=30 g#Lemon juice=1 tsp|Salt & pepper=a pinch|Chilli flakes=a pinch#Boil the egg to your liking and peel.|Toast the bread.|Mash the avocado with lemon juice, salt and pepper.|Spread on the toast and top with egg, feta and chilli flakes.#Leave the avocado a little chunky.',
+    ko: '호주식 아보카도 토스트#아보카도=1개|사워도우 빵=2장|계란=1개|페타치즈=30g#레몬즙=1작은술|소금·후추=한 꼬집|칠리 플레이크=한 꼬집#계란을 원하는 만큼 삶아 껍질을 벗겨요.|빵을 구워요.|아보카도를 레몬즙, 소금, 후추와 함께 으깨요.|빵에 바르고 계란, 페타치즈, 칠리 플레이크를 올려요.#아보카도는 덩어리를 조금 남기는 게 좋아요.' }],
+  ['gb_meatpie', 'beef onion', 'plate|#FFFFFF|meatpie ketchup', 4, 80, 1, '1:360 2:1200 5:1800', {
+    en: 'Aussie Meat Pie#Beef mince=600 g|Onion=1|Beef stock=300 ml|Shortcrust pastry=2 sheets|Puff pastry=1 sheet|Egg=1#Worcestershire sauce=2 tbsp|Cornflour=2 tbsp|Salt=1 tsp#Sauté the onion, then add the mince until browned.|Add stock and Worcestershire sauce and simmer.|Stir in cornflour mixed with water until thick, then let it cool.|Line tins with shortcrust, fill and top with puff pastry, then brush with egg.|Bake at 200°C in the oven until golden and serve with tomato sauce.#Cool the filling first so the pastry stays crisp.',
+    ko: '호주식 미트파이#다진 소고기=600g|양파=1개|소고기 육수=300ml|파이 반죽=2장|퍼프 페이스트리=1장|계란=1개#우스터소스=2큰술|옥수수 전분=2큰술|소금=1작은술#양파를 볶다가 소고기를 넣고 볶아요.|육수와 우스터소스를 넣고 졸여요.|전분물을 넣어 걸쭉하게 하고 식혀요.|틀에 반죽을 깔고 속을 채운 뒤 페이스트리를 덮고 계란물을 발라요.|200도 오븐에서 노릇하게 굽고 케첩을 곁들여요.#속을 식힌 뒤 넣어야 반죽이 바삭해요.' }],
+  ['gb_butty', 'bacon bread', 'plate|#FFFFFF|sandwich bacon', 1, 10, 0, '1:360', {
+    en: 'Bacon Butty#Back bacon=3 rashers|Bread=2 thick slices|Butter=1 tbsp#Brown sauce or ketchup=1 tbsp#Fry the bacon until crisp at the edges.|Butter the bread.|Layer the bacon and add the sauce.|Close the sandwich and press gently.#Wipe the bread in the pan juices for extra flavour.',
+    ko: '베이컨 버티(베이컨 샌드위치)#백 베이컨=3장|두꺼운 식빵=2장|버터=1큰술#브라운소스 또는 케첩=1큰술#베이컨을 가장자리가 바삭하게 구워요.|식빵에 버터를 발라요.|베이컨을 올리고 소스를 뿌려요.|빵을 덮고 살짝 눌러요.#팬에 남은 기름을 빵에 묻히면 더 맛있어요.' }],
+  ['gb_fishpie', 'fish potato cheese', 'pan|#F6E0A0|mash cheesedrip', 4, 65, 1, '1:1080 2:480 5:1500', {
+    en: 'Fish Pie#White fish=600 g|Potatoes=900 g|Milk=400 ml|Butter=50 g|Plain flour=40 g|Cheddar=80 g|Peas=100 g#Salt=1 tsp|Parsley=2 tbsp#Boil the potatoes until tender and mash with half the butter.|Simmer the fish in the milk until it flakes, then lift out.|Make a sauce with the rest of the butter, flour and the milk.|Mix in the fish, peas and parsley and spread the mash on top.|Sprinkle with cheese and bake at 200°C in the oven until golden.#Check the fish for bones as you flake it.',
+    ko: '피시 파이#흰살생선=600g|감자=900g|우유=400ml|버터=50g|밀가루=40g|체더치즈=80g|완두콩=100g#소금=1작은술|파슬리=2큰술#감자를 부드럽게 삶아 버터 절반과 으깨요.|생선을 우유에 넣고 살이 부서지게 익혀 건져요.|남은 버터, 밀가루, 우유로 소스를 만들어요.|생선, 완두콩, 파슬리를 섞고 으깬 감자를 덮어요.|치즈를 뿌리고 200도 오븐에서 노릇하게 구워요.#생선을 부술 때 가시가 있는지 확인하세요.' }]
+]);
